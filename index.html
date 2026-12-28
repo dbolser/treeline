@@ -228,17 +228,19 @@ addEventListener('keydown',e=>{const k=MAP[e.code];if(k){touch.on=false;if(!e.re
 addEventListener('keyup',e=>{const k=MAP[e.code];if(k)keys[k]=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0;thumbs.clear();feel();if(!S.auto)pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();snd.sleep()}else snd.wake()});
-addEventListener('pointerdown',e=>{snd.wake();if(e.pointerType==='mouse'){latch.f=1;if(inMenu()){latch.ok=1;pickAt(e)}return}touch.on=true;if(inMenu()){latch.ok=1;wantFull=!document.fullscreenElement;pickAt(e);return}if(e.clientY<innerHeight*.14&&abs(e.clientX/innerWidth-.5)<.07){pause();return}press(e,zone(e))});
-const pickAt=e=>{const m=menu(),y=clamp((e.clientY/innerHeight-.5)*cv.height/VH+.5);if(m.length)S.sel=clamp(round((y*160-MENUY-3)/MENUH),0,m.length-1)};
+addEventListener('pointerdown',e=>{snd.wake();if(e.pointerType==='mouse'){latch.f=1;if(inMenu()&&pickAt(e))latch.ok=1;return}touch.on=true;if(inMenu()){if(pickAt(e)){latch.ok=1;wantFull=!document.fullscreenElement}return}if(picY(e)<22&&abs(e.clientX/innerWidth-.5)<.07){pause();return}press(e,zone(e))});
+const picY=e=>((e.clientY/innerHeight-.5)*cv.height/VH+.5)*160;
+/* the pause menu can open under a busy thumb, so there only a tap on an item counts */
+const pickAt=e=>{const m=menu(),i=round((picY(e)-MENUY-3)/MENUH),x=(e.clientX-innerWidth/2)/innerHeight*160*cv.height/VH;if(S.mode==='pause'&&(i<0||i>=m.length||abs(x)>45))return false;if(m.length)S.sel=clamp(i,0,m.length-1);return true};
 addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&inMenu()&&(e.movementX||e.movementY)){document.body.style.cursor='default';pickAt(e)}const z=thumbs.get(e.pointerId);if(z&&zone(e)!==z)press(e,zone(e))});
 for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{snd.wake();thumbs.delete(e.pointerId);feel();if(wantFull&&n==='pointerup'){wantFull=0;fullScreen()}});
 /* a tap on a menu fills the phone's screen and turns it sideways. Leaving full screen pauses the ride */
 let wantFull=0;function fullScreen(){const d=document.documentElement;if(installed||window.jsconsole||!d.requestFullscreen)return;try{const p=d.requestFullscreen({navigationUI:'hide'});p&&p.then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{})}catch(e){}}
-document.addEventListener('fullscreenchange',()=>{size();if(!document.fullscreenElement&&touch.on&&!S.auto)pause()});
+document.addEventListener('fullscreenchange',()=>{size();if(!document.fullscreenElement&&!S.auto)pause()});
 for(const n of['touchstart','gesturestart','contextmenu'])addEventListener(n,e=>e.preventDefault(),{passive:false});addEventListener('touchend',()=>snd.wake());
 function readInput(){let st=(keys.r?1:0)-(keys.l?1:0)+touch.steer,u=keys.u,d=keys.d,f=keys.f||touch.fire,p=keys.p,ok=keys.ok||keys.f||latch.ok,pads=[];latch.ok=0;try{pads=navigator.getGamepads?navigator.getGamepads():[]}catch(e){}
  for(const q of pads){if(!q||!q.connected)continue;const b=i=>q.buttons[i]&&q.buttons[i].pressed?1:0,ax=q.axes[0]||0,ay=q.axes[1]||0,fx=abs(ax)>.25?clamp(ax*1.25,-1,1):0;st+=fx+b(15)-b(14);u=u||ay<-.5||b(12)||b(7)||b(5);d=d||ay>.6&&ay>abs(ax)||b(13)||b(6)||b(4);f=f||b(0)||b(1)||b(2)||b(3);p=p||b(9);ok=ok||b(0)||b(1)||b(9)}
- if(pads.length){for(const q of pads)if(q&&q.connected)touch.pad=1}if(touch.on&&(S.mode==='ride'||S.mode==='clear')){S.top=3;if(S.go>=9)S.gear=3}
+ if(pads.length){for(const q of pads)if(q&&q.connected)touch.pad=1}if(d&&!inMenu())touch.on=false;if(touch.on&&(S.mode==='ride'||S.mode==='clear')){S.top=3;if(S.go>=9)S.gear=3}
  st=clamp(st,-1,1);const n={l:st<-.4,r:st>.4,u:!!u,d:!!d,f:!!f,p:!!p,ok:!!ok};for(const k in n){hit[k]=n[k]&&!prev[k];prev[k]=n[k];if(hit[k]){snd.wake();if(k in latch)latch[k]=1}}
  I.steer=st;I.up=n.u;I.down=n.d;I.fire=n.f}
 
@@ -254,7 +256,7 @@ const setMode=m=>{if(m==='ride')document.body.style.cursor='none';S.mode=m;S.tm=
 /* every ride sets off from a crawl and winds up through the gears, so you hear the engine climb */
 function setOff(){S.go=0;S.gear=1;S.top=fast()?3:2}
 function windUp(dt){S.go+=dt;const g=min(S.top,S.go<GO2?1:S.go<GO3?2:3);if(g>S.gear)snd.gear(1);S.gear=g;if(S.go>=GO3||g===S.top&&S.go>=GO2)S.go=9}
-const GO2=.6,GO3=1.4;
+const GO2=.53,GO3=.93;
 function start(sec){S.from=sec;S.score=0;S.lives=3;S.loop=0;S.auto=0;setOff();S.sp=0;S.shown=0;touch.show=5;thumbs.clear();feel();reset(sec,0);snap();setMode('ride');say('DAY PATROL','SECTOR '+sec);S.hint=sec===1?1:0;snd.start()}
 function title(){S.go=9;S.auto=1;S.loop=0;S.lives=3;S.gear=3;S.sp=1;reset(1+floor(random()*3),random()<.35?1:0);snap();setMode('title')}
 function snap(){for(const k in pal)if(k!=='dark')pal[k]=wanted()[k].slice();pal.dark=S.night}
@@ -288,7 +290,7 @@ function step(dt){S.t+=dt;S.tm+=dt;S.shake=max(0,S.shake-dt*3);S.msgT-=dt;
  for(const p of debris){p.t-=dt;p.r-=dr*p.w;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy-=p.g*dt;if(p.y<0){p.y=0;p.vy*=-.35;p.vx*=.6}p.a+=p.va*dt;p.th-=s*N(p.r)/M(max(p.r,-3))*dr}debris=debris.filter(p=>p.t>0&&p.r>NEAR);
  for(const p of wrecks){const r0=p.r;p.r-=dr;p.t+=dt;p.th-=s*N(p.r)/M(max(p.r,-3))*dr;if(r0>.6&&p.r<=.6)snd.pass(clamp(p.th*5/14,-1,1),1)}wrecks=wrecks.filter(p=>p.r>NEAR);
  if(S.mode==='clear'){if(!S.turned&&S.tm>1.1){S.turned=1;keep();if(S.night){S.night=0;S.sector++;if(S.sector>8){S.sector=1;S.loop+=8;S.score+=15000;say('ALL SECTORS CLEAR','BONUS 15000',3)}if(S.sector>best.sector&&!S.auto){best.sector=S.sector;store.set('sector',best.sector)}}else S.night=1;snd.siren(S.night);if(!S.auto){S.top=S.gear;S.go=-2.3}}
-  if(S.tm>3.4){S.kills=0;S.lv=0;S.visits=S.sector%2;newBikes();setMode(S.auto?'title':'ride');say(S.night?'NIGHT PATROL':'DAY PATROL','SECTOR '+S.sector)}}
+  if(S.tm>3.4){S.kills=0;S.lv=0;newBikes();setMode(S.auto?'title':'ride');say(S.night?'NIGHT PATROL':'DAY PATROL','SECTOR '+S.sector)}}
  if(S.auto&&S.mode==='title'&&S.D>3000)title()}
 function arrive(q){for(const t of q.trees){const c=5*(q.th+t.x);if(abs(c)<HIT){if(S.auto===2){S.hits=(S.hits||0)+1;continue}if(S.auto)continue;crash(c,t);return}
   if(abs(c)<13)snd.pass(clamp(c/12,-1,1),abs(c)<5.6?1:.45*(1-abs(c)/16));if(abs(c)<5.2)S.near=1}
@@ -334,103 +336,62 @@ function visit(dt,dr,s){const E=halfW/8+3;if(!visitor){visitT-=dr;if(visitT<0&&S
 function crash(c,t){buzz([40,30,90]);S.crashX=c;S.crashB=t.k===9?2:t.b||0;setMode('crash');S.lives--;S.shake=1;shot=null;snd.crash();keep()}
 const keep=()=>{if(!S.auto&&S.score>best.score){best.score=S.score;store.set('best',best.score)}};addEventListener('pagehide',()=>keep());
 function crashStep(dt){if(S.tm<1.05)return;if(S.lives<=0){setMode('over');snd.over();return}
- for(const q of rows)if(rel(q)<13)q.trees=[];wrecks=[];debris=[];{const w=S.go<0?S.go:0;setOff();S.go=w}S.sp=1.5;S.s=0;tapN=0;S.lv=min(S.lv,.6);setMode(S.kills>=2?'clear':'ride')}
+ for(const q of rows)if(rel(q)<13)q.trees=[];wrecks=[];debris=[];const w=S.go<0?S.go:0;setOff();S.go=w;S.sp=1.5;S.s=0;tapN=0;S.lv=min(S.lv,.6);setMode(S.kills>=2?'clear':'ride');if(w<0)S.tm=3.4+w}
 
 /* ───────── sound: the engine is the music ───────── */
-/* A train of short pulses, one breath per arriving row, with a fast two-note purr inside it and a very slow drift
-   over the top. Each gear is baked once as a seamless loop. */
-const RAW = {            // close to the measured machine behaviour
-  columns: 30, cycles: 9, midCycles: 8, midFrom: 12, midTo: 19,
-  carrierHz: 3700,              // square inside the grain, 50 % duty
-  restMin: 1.155, restPerSpeed: 3.80, // ms of rest at speed 1, extra ms at speed 0
-  silence: 12.3,                // ms of silence at the start of each step (before stretching)
-  purrHz: 50.08, purrDuty: 0.615, stretchBurst: 1.42, stretchRest: 1.46,
-  drift: 0, driftPeriod: 5.7,   // the original has NO slow pitch wobble
-  chopDepth: 1, density: 0.25, gain: 0.42, lowpass: 7000, highpass: 224, warm: false,
-};
-const WARM = {           // modern variant: same clocks, rounder grain, body and sub, soft chop
-  ...RAW, carrierHz: 1180, cycles: 3, midCycles: 3,
-  restMin: 1.2, restPerSpeed: 3.8,
-  purrDuty: 0.6, stretchBurst: 1.24, stretchRest: 1.24,
-  drift: 0.07, driftPeriod: 5.7, // deliberate addition: slow triangle, +-7 %
-  chopDepth: 0.8, density: 0.12, gain: 0.5, lowpass: 3800, highpass: 90, warm: true,
-};
-const tri = p => { p -= Math.floor(p); return p < 0.25 ? 4 * p : p < 0.75 ? 2 - 4 * p : 4 * p - 4; };
+/* Thirty short pulses for every arriving row, then a tiny silence, with a fast flutter inside. The pulses crowd together and
+   their buzz climbs as you go faster. Each gear is baked once as a seamless loop. Voiced by ear by GPT-6.3 Astra. */
 class EngineVoice {
-  constructor({ sampleRate = 48000, variant = 'raw', seed = 1, ...over } = {}) {
-    this.p = { ...(variant === 'warm' ? WARM : RAW), ...over };
-    this.sr = sampleRate; this.dt = 1000 / sampleRate;    // ms
-    this.t = 0; this.rng = (seed >>> 0) || 1;
-    this.kind = 'silence'; this.left = this.p.silence; this.total = this.left; this.col = 0; this.half = 0;
-    this.level = -1; this.trees = []; this.pending = this.locked = false;
-    this.lp1 = this.lp2 = this.lp3 = this.hpX = this.hpY = 0; this.env = 0; this.body = 0; this.sub = 0; this.speed = 0; this.rate = 0;
+  constructor({ sampleRate = 32000, variant = 'warm', seed = 1,
+                driftPeriod = 5.7, purrHz = 50.08 } = {}) {
+    this.sr = sampleRate;
+    this.period = Math.max(1, Math.round(driftPeriod * sampleRate));
+    this.purr = purrHz / sampleRate;
+    this.seed = (seed * 0.618034) % 1;
+    this.t = 0;
+    this.sync();
   }
-  rand() { let x = this.rng; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; this.rng = x >>> 0; return this.rng / 4294967296; }
-  // after the first call the voice stops timing its own steps and keeps purring until the next call
-  sync() { this.pending = this.locked = true; }
-  // passing trees shorten the rest of the columns they cover: a denser forest sounds busier and higher
-  growTrees() {
-    if (this.rand() < this.p.density) this.trees.push({ x: this.rand() * this.p.columns, age: 0 });
-    for (const q of this.trees) q.age++;
-    this.trees = this.trees.filter(q => q.age < 14);
+
+  // The row starts in silence. Only the outer clock runs through the gap.
+  sync() {
+    this.i = this.phase = this.dc = this.lp = 0;
   }
-  restFor(col) {
-    const p = this.p; let r = p.restMin + p.restPerSpeed * (1 - this.speed);
-    for (const q of this.trees) if (Math.abs(col - q.x) <= 0.5 + q.age / 9) r -= 0.055 * q.age * (p.warm ? 0.5 : 1);
-    return Math.max(0.3, r);
-  }
-  startStep() { this.kind = 'silence'; this.left = this.total = this.p.silence; this.col = 0; this.pending = false; this.growTrees(); }
-  startGrain() {
-    const p = this.p, n = this.col >= p.midFrom && this.col < p.midTo ? p.midCycles : p.cycles;
-    this.kind = 'burst'; this.half = 2 * n - 1; this.level = 1;
-    this.left = this.total = p.warm ? n * 1000 / p.carrierHz : 500 / p.carrierHz;
-    if (p.warm) { this.grainMs = this.total + this.restFor(this.col); this.grainAge = 0; }
-  }
-  // finish the current segment, enter the next; returns true when the square flips
-  advance() {
-    const p = this.p;
-    if (this.kind === 'burst') {
-      if (!p.warm && --this.half > 0) { this.level = -this.level; this.left += 500 / p.carrierHz; return true; }
-      this.kind = 'rest'; this.left += this.restFor(this.col); const flip = this.level > 0; this.level = -1; return flip;
-    }
-    if (this.kind === 'rest') { this.col++; if (this.pending || this.col >= p.columns * (this.locked ? 2 : 1)) { const l = this.left; this.startStep(); this.left += l; return false; } }
-    const l = this.left; this.startGrain(); this.left += l; return !p.warm;
-  }
+
   process(out, speed = 1) {
-    const p = this.p, dt = this.dt, sr = this.sr;
-    const kl = 1 - Math.exp(-2 * Math.PI * p.lowpass / sr), kh = Math.exp(-2 * Math.PI * p.highpass / sr);
-    const target = clamp(speed), glide = p.warm ? 1 - Math.exp(-1 / (0.09 * sr)) : 1;
-    for (let i = 0; i < out.length; i++) {
-      this.speed += (target - this.speed) * glide;
-      const sec = this.t / 1000, purr = sec * p.purrHz, slow = (purr - Math.floor(purr)) < p.purrDuty;
-      const drift = 1 + p.drift * tri(sec / p.driftPeriod);
-      let y = 0;
-      let room = dt;
-      for (;;) {                                         // spend one sample of time, edge by edge
-        const k = drift / (slow ? (this.kind === 'burst' ? p.stretchBurst : p.stretchRest) : 1);
-        if (this.left > room * k) { this.left -= room * k; if (p.warm) this.grainAge += room * k; break; }
-        room -= this.left / k; this.left = 0;
-        const before = this.level, flip = this.advance();
-        // exact average over the sample: the part before the flip still had the old level
-        if (!p.warm && flip) y += (before - this.level) * (1 - room / dt);
-      }
-      if (p.warm) {
-        const on = this.kind !== 'silence', q = on ? clamp(this.grainAge / this.grainMs) : 0;
-        // hump: rounded body at the grain rate; edge: soft attack that small speakers can reproduce;
-        // ring: decaying partial standing in for the raspy burst
-        const g = this.grainAge, w = 2 * Math.PI * p.carrierHz / 1000;
-        const hump = on ? Math.sin(Math.PI * Math.pow(q, 0.6)) ** 2 - 0.42 : 0;
-        const edge = on ? (1 - Math.exp(-g / 0.12)) * Math.exp(-g / 0.8) - 0.17 : 0;
-        const ring = on ? (Math.sin(w * g) + 0.35 * Math.sin(2 * w * g)) * Math.exp(-g / 1.1) * (1 - q) : 0;
-        const f = on ? 500 / this.grainMs * drift / (slow ? p.stretchBurst : 1) : 0;
-        this.rate += ((f || this.rate) - this.rate) * 0.0015; this.sub += this.rate / sr; this.sub -= Math.floor(this.sub);
-        const want = on ? 1 : 1 - p.chopDepth, tau = on ? 0.004 : 0.003;
-        this.env += (want - this.env) * (1 - Math.exp(-1 / (tau * sr)));
-        y = Math.tanh(1.5 * this.env * (0.55 * hump + 0.8 * edge + 0.75 * ring + 0.2 * Math.sin(2 * Math.PI * this.sub)));
-      } else y += this.level;
-      this.lp1 += kl * (y - this.lp1); this.lp2 += kl * (this.lp1 - this.lp2); this.lp3 += kl * (this.lp2 - this.lp3);
-      this.hpY = kh * (this.hpY + this.lp3 - this.hpX); this.hpX = this.lp3;
-      out[i] = this.hpY * p.gain; this.t += dt;
+    const sr = this.sr, tau = 2 * Math.PI;
+    const beat = speed === 1 ? .135 : speed === 0 ? .265 : .2;
+    const n = Math.round(sr * beat), gap = Math.round(sr * .014);
+    const step = 30 / (n - gap);
+    const hp = 1 - Math.exp(-tau * 164 / sr), lp = 1 - Math.exp(-tau * 4300 / sr);
+    // As the pulses crowd together, keep their width near 2.5 ms.
+    // The upper buzz follows the engine from ~1.86 to ~3.03 kHz.
+    const ratio = 15.6 - 3.4 * speed, duty = .295 + .30 * speed;
+
+    for (let j = 0; j < out.length; j++) {
+      if (this.i >= n) this.sync();
+      const i = this.i++, t = this.t++;
+      if (this.t === this.period) this.t = 0;
+      if (i < gap) { out[j] = 0; continue; }
+
+      // Slide the 50 Hz gate slightly against the row clock. The baker
+      // supplies an integer number of gate cycles per loop.
+      const u = t / this.period;
+      const slip = .19 * Math.sin(tau * (3 * u + this.seed));
+      const slow = (t * this.purr + slip + 1) % 1 < .615;
+      const q = this.phase, w = Math.min(1, q * 58, (duty - q) * 58);
+      const a = tau * ratio * q;
+      const x = w > 0 ? w * (.48 + .22 * Math.sin(a) + .10 * Math.sin(a * .53)) : 0;
+      this.dc += hp * (x - this.dc);
+      this.lp += lp * (x - this.dc - this.lp);
+      const edge = Math.min(1, (i - gap) / (.0006 * sr), (n - i - 1) / (.001 * sr));
+      out[j] = this.lp * .752 * edge;
+
+      // A brief acceleration over the middle columns, with a small
+      // cyclic variation to keep successive rows from sounding identical.
+      const centre = i > n * .45 && i < n * .67;
+      const drift = .005 * Math.sin(tau * (u + this.seed));
+      this.phase += step * (slow ? .874 : 1.202) * ((centre ? 1.055 : .994) + drift);
+      if (this.phase >= 1) this.phase -= 1;
     }
     return out;
   }
@@ -451,7 +412,7 @@ const snd=(()=>{let ac=null,out,eng,loops=[],muted=store.get('muted',false),send
   buf.pass=bake(.34,t=>band(.3,.05)*1.9*sin(PI*pow(t/.34,.6))**2);
   buf.shot=bake(.2,t=>{ph+=TAU*(260+1250*exp(-t*22))/SR;return(sin(ph)+.35*sign(sin(ph)))*exp(-t*17)*.55+band(.6,.2)*exp(-t*60)});
   buf.boom=bake(1.5,t=>{ph+=TAU*(42+95*exp(-t*13))/SR;return Math.tanh((sin(ph)*1.4*exp(-t*4.2)+low(.16)*3.2*exp(-t*3.1)+band(.5,.1)*1.6*exp(-t*24))*1.5)*.85});
-  buf.crash=bake(1.1,t=>{if(t<.1)return Math.tanh((nz()*1.2+sin(TAU*95*t))*2)*.9;const q=t-.1;ph+=TAU*(330+2600*exp(-q*9))*(1-.35*q)/SR;return Math.tanh((sin(ph)>0?.8:-.8)+low(.3)*1.5*exp(-q*5))*.5*exp(-q*1.7)});
+  buf.crash=bake(.84,t=>{if(t<.43){ph+=TAU*(t%.02<.012?1580:2090)/SR;return .78*Math.tanh(.44*sin(ph)+.26*sin(2*ph)+.88*low(.5)+.58*sin(TAU*100*t)*exp(-12*t))}const q=t-.43;ph+=TAU*(335+2570/(1+16*q)**1.7)/SR;return .38*Math.tanh(1.7*sin(ph))*(1-.65*q)});
   buf.tok=bake(.13,t=>{ph+=TAU*(410-900*t)/SR;return(sin(ph)*.8+band(.5,.1))*exp(-t*38)});
   buf.plank=bake(.09,t=>{ph+=TAU*(150-300*t)/SR;return(sin(ph)+band(.4,.08)*.9)*exp(-t*50)});
   buf.gear=bake(.09,t=>(band(.6,.2)+.3*sin(TAU*1250*t))*exp(-t*70));buf.dud=bake(.07,t=>(sin(TAU*170*t)*.6+nz()*.2)*exp(-t*70));buf.tick=bake(.05,t=>sin(TAU*820*t)*exp(-t*80)*.6);
@@ -459,14 +420,14 @@ const snd=(()=>{let ac=null,out,eng,loops=[],muted=store.get('muted',false),send
   buf.dawn=bake(2.5,t=>{const q=t%.5/.5;ph+=TAU*(400+210*q*q)/SR;return(sin(ph)+.28*sin(2*ph)+.12*sin(3*ph))*.32*sin(PI*q)**.5*sin(PI*min(1,t/2.5))**.4});
   buf.over=bake(1.6,t=>{ph+=TAU*(150+900*exp(-t*3.2))/SR;return(sin(ph)+.3*sin(ph*2))*.45*exp(-t*1.4)})}
  const play=(n,v=1,pan=0,rate=1)=>{if(!ac||ac.state!=='running'||S.auto&&n!=='tick')return;const s=ac.createBufferSource(),a=ac.createGain();s.buffer=buf[n];s.playbackRate.value=rate;a.gain.value=v;s.connect(a);let e=a;if(pan&&ac.createStereoPanner){e=ac.createStereoPanner();e.pan.value=pan;a.connect(e)}e.connect(out);e.connect(send);s.start()};
- return{ctx:()=>ac,get muted(){return muted},get ac(){return ac},get level(){return eng&&eng.gain.value},get err(){return this._e||0},wake(){try{if(!ac)init();if(ac.state!=='running')ac.resume()}catch(e){errors.push('sound: '+e.message);ac=null}},sleep(){if(ac)ac.suspend()},mute(){muted=!muted;store.set('muted',muted);if(ac)out.gain.setTargetAtTime(muted?0:.8,ac.currentTime,.02)},
+ return{ctx:()=>ac,get muted(){return muted},get ac(){return ac},get level(){return eng&&eng.gain.value},get err(){return this._e||0},wake(){try{if(!ac)init();if(ac.state!=='running')ac.resume()}catch(e){errors.push('sound: '+e.message);ac=null}},sleep(){if(!ac)return;eng.gain.cancelScheduledValues(0);eng.gain.value=0;if(run){run.src.stop();run=null}cur=-1;ac.suspend()},mute(){muted=!muted;store.set('muted',muted);if(ac)out.gain.setTargetAtTime(muted?0:.8,ac.currentTime,.02)},
  frame(){if(!ac||ac.state!=='running')return;const t=ac.currentTime,ride=S.mode==='ride'||S.mode==='clear',q=ride?max(1,S.gear):0;
   /* the breath of the engine sits on the beat of the arriving rows: every change of gear starts its loop at the right place */
   const D=q?S.D-(1/BEAT[q]-S.sp)*.07:0;let e=0;if(run&&q===cur){run.pos+=(t-last)*run.rate;e=((D-run.pos/BEAT[q])%1+1.5)%1-.5}
-  if(q!==cur||abs(e)>.2){if(run){run.v.gain.setTargetAtTime(0,t,.022);run.src.stop(t+.25)}run=null;if(q){const src=ac.createBufferSource(),v=ac.createGain(),d=loops[q].duration,off=((D*BEAT[q])%d+d)%d;src.buffer=loops[q];src.loop=true;src.connect(v);v.connect(eng);v.gain.value=0;v.gain.setTargetAtTime(1,t,.022);src.start(t,off);run={src,v,pos:off,rate:1,e:0}}if(q!==cur)eng.gain.setTargetAtTime(ride?.62:0,t,ride?.05:.015);cur=q;e=0}
-  if(run){run.e+=(e-run.e)*(1-exp(-(t-last)/.25));this._e=e;run.rate=1+clamp(run.e*.15,-.01,.01);run.src.playbackRate.value=run.rate}last=t;
+  if(q!==cur||abs(e)>.2){if(run){run.v.gain.setTargetAtTime(0,t,.022);run.src.stop(t+.25)}run=null;if(q){const src=ac.createBufferSource(),v=ac.createGain(),d=loops[q].duration,off=((D*BEAT[q])%d+d)%d;src.buffer=loops[q];src.loop=true;src.connect(v);v.connect(eng);v.gain.value=0;v.gain.setTargetAtTime(1,t,.022);/* up a gear: slide up into the new note over a tenth of a second, landing exactly on the beat */const up=cur>0&&q>cur;if(up){src.playbackRate.setValueAtTime(.76,t);src.playbackRate.linearRampToValueAtTime(1,t+.1)}src.start(t,(off+(up?.012:0))%d);run={src,v,pos:off,rate:1,e:0,free:up?t+.12:0}}if(q!==cur)eng.gain.setTargetAtTime(ride?.62:0,t,ride?.05:.015);cur=q;e=0}
+  if(run){run.e+=(e-run.e)*(1-exp(-(t-last)/.25));this._e=e;run.rate=1+clamp(run.e*.15,-.01,.01);if(t<run.free)run.rate=1;else run.src.playbackRate.value=run.rate}last=t;
   windG.gain.setTargetAtTime(ride?.05*S.sp/7.4:0,t,.1);scrG.gain.setTargetAtTime(ride?S.scrape*.16:0,t,.03);send.gain.setTargetAtTime(ride&&inTunnel()?.5:0,t,.06)},
- start(){play('gear',.8)},gear(d){play('gear',.5,0,d>0?1.15:.85)},tick(){play('tick',.4)},dud(){play('dud',.5)},shot(){play('shot',.42)},tok(p){play('tok',.6,p)},boom(v){play('boom',.95*v)},crash(){play('crash',.9)},pass(p,v){play('pass',.55*v,p,rnd(.85,1.15))},plank(){play('plank',.5,rnd(-.3,.3),rnd(.9,1.1))},siren(n){play(n?'siren':'dawn',.6)},over(){play('over',.6)}}})();
+ start(){play('gear',.8)},gear(d){play('gear',.5,0,d>0?1.15:.85)},tick(){play('tick',.4)},dud(){play('dud',.5)},shot(){play('shot',.42)},tok(p){play('tok',.6,p)},boom(v){play('boom',.95*v)},crash(){play('crash',.42)},pass(p,v){play('pass',.55*v,p,rnd(.85,1.15))},plank(){play('plank',.5,rnd(-.3,.3),rnd(.9,1.1))},siren(n){play(n?'siren':'dawn',.6)},over(){play('over',.6)}}})();
 
 /* ───────── drawing ───────── */
 let H0=0,OY=0;const hillAt=r=>(hAt(S.D+r)-H0)*T(max(r,0)),Y=r=>HZ+OY+G(r)-hillAt(r),Yh=(r,h)=>Y(r)-h*T(r);
@@ -543,7 +504,7 @@ function mouth(q,r){const n=pal.dark,o=q.th+q.lc,m=M(r)*COL,f=fogOf(r),li=1-n*(.
  for(let j=0;j<12;j++){const a=ARCH[j],b=ARCH[j+1],e=1.12;quad((o+a[0]*BORE*e)*m,Yh(r,a[1]*BH*e),(o+b[0]*BORE*e)*m,Yh(r,b[1]*BH*e),(o+b[0]*BORE)*m,Yh(r,b[1]*BH),(o+a[0]*BORE)*m,Yh(r,a[1]*BH),TX.px,mul3(j%2?[.95,.86,.7]:[.8,.7,.56],li),1,pal.hor,f*.8)}
  if(rel(rows[rows.length-1])<=FAR+1&&rows[rows.length-1].k==='tunnel'){}}
 /* the highest ground in sight: a near brow can stand well above the far horizon */
-function skyline(){let y=HZ+OY;for(let r=.5;r<FAR-1;r+=.5)y=min(y,Y(r));return y+.3}
+function skyline(){let y=HZ+OY;for(let r=.5;r<=FAR;r+=.5)y=min(y,Y(r));return y+.3}
 function drawVisitor(hz){const v=visitor,x=v.c*COL;if(v.dead){const k=v.pop;for(let i=0;i<5;i++){const a=i*1.9,s=(5+i)*(.5+k*1.6);box(x+cos(a)*k*7-s/2,hz-5-v.y+sin(a)*k*4-k*5-s/2,s,s,TX.puff,k<.16?[1,.86,.6]:mix3([1,.42,.12],[.16,.14,.17],clamp(k*1.9)),clamp(1.3-k*1.15))}return}
  const n=pal.dark,d=mul3(mix3(WHITE,pal.hor,.08),1-n*.3),e=[.13,.13,.17],w=22,h=9.5,dust=mix3([.8,.72,.58],pal.hor,.4);
  const puffs=(x0,k,q)=>{for(let i=0;i<4;i++){const u=(S.t*1.5+i/4)%1,z=(2+5*u)*q;box(x0+k(i,u)-z/2,hz-z*.62,z,z*.8,TX.puff,mul3(dust,1-n*.55),.75*(1-u))}};
