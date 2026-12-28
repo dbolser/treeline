@@ -1,0 +1,44 @@
+# Treeline
+
+Two riders. One forest. Do not hit the trees.
+
+**[Play it](https://dbolser.github.io/treeline/)**
+
+![Treeline](icons/cover.png)
+
+A first-person motorbike chase in the spirit of the 1983 home computer games. Ride flat out between the trees, close on the two riders and shoot them down: once by day, once by night, then on to the next, thicker sector. There are hills, trails, bridges and tunnels.
+
+You only gain on the riders at top speed. Every tree can be seen coming, so every crash is your own fault.
+
+## Controls
+
+| | Left | Right | Fire | Faster / slower |
+|---|---|---|---|---|
+| Keyboard | `1` or left arrow | `0` or right arrow | space | `9` / `8` or up / down |
+| Phone | top left | top right | bottom left or bottom right | always flat out |
+| Gamepad | stick | stick | any face button | stick up / down |
+
+Try `1` and `0`, one hand on each side of the keyboard. `M` turns the sound off.
+
+## On a phone
+
+Open the link, then add it to your home screen:
+
+- **iPhone:** Safari, Share, Add to Home Screen
+- **Android:** Chrome menu, Add to Home screen or Install app
+
+It then opens full screen, starts in top gear and works with no signal. Turn the phone sideways. On an iPhone, the silent switch may mute the game.
+
+## How it is made
+
+One file, `index.html`: WebGL2, with all pictures drawn and all sounds made in code. No libraries and no build step. It is an original game and contains no code, pictures or sound from any other.
+
+## Tests
+
+```
+npm install --no-save playwright && npx playwright install chromium webkit
+node tests/treeline.js index.html chromium
+node tests/phone.js chromium
+```
+
+`webkit` in place of `chromium` tests Safari's engine.

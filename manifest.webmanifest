@@ -1,0 +1,20 @@
+{
+  "name": "Treeline",
+  "short_name": "Treeline",
+  "description": "Two riders. One forest. Do not hit the trees.",
+  "id": "/treeline/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#02030a",
+  "theme_color": "#02030a",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [{ "src": "icons/cover.png", "sizes": "1280x720", "type": "image/png", "form_factor": "wide" }]
+}
