@@ -8,26 +8,26 @@ Two riders. One forest. Do not hit the trees.
 
 A first-person motorbike chase in the spirit of the 1983 home computer games. Ride flat out between the trees, close on the two riders and shoot them down: once by day, once by night, then on to the next, thicker sector. There are hills, trails, bridges and tunnels.
 
-You only gain on the riders at top speed. Every tree can be seen coming, so every crash is your own fault.
+Helicopters and tanks on the skyline are worth 2000; a helicopter has to land first. You only gain on the riders at top speed. Every tree can be seen coming, so every crash is your own fault.
 
 ## Controls
 
 | | Left | Right | Fire | Faster / slower |
 |---|---|---|---|---|
 | Keyboard | `1` or left arrow | `0` or right arrow | space | `9` / `8` or up / down |
-| Phone | top left | top right | bottom left or bottom right | always flat out |
+| Phone | top left | top right | bottom left or bottom right | winds up to top speed by itself |
 | Gamepad | stick | stick | any face button | stick up / down |
 
 Try `1` and `0`, one hand on each side of the keyboard. `M` turns the sound off.
 
 ## On a phone
 
-Open the link, then add it to your home screen:
+Open the link, turn the phone sideways and tap RIDE: on Android it fills the screen. To keep it as an app, add it to your home screen:
 
 - **iPhone:** Safari, Share, Add to Home Screen
 - **Android:** Chrome menu, Add to Home screen or Install app
 
-It then opens full screen, starts in top gear and works with no signal. Turn the phone sideways. On an iPhone, the silent switch may mute the game.
+It then always opens full screen and works with no signal. On an iPhone, the silent switch may mute the game.
 
 ## How it is made
 

@@ -169,7 +169,7 @@ const shade=(s,x,y,h,c,a=1,al=0)=>{const o=h<7?h*.1:0;if(o)for(const [i,j] of[[-
 
 /* ───────── game state ───────── */
 const DENS=[1,1.5,2.1,2.7,3.2,3.7,4.1,4.4];            /* trees per 30 columns on every other row */
-const S={mode:'title',sector:1,night:0,loop:0,score:0,lives:3,kills:0,t:0,tm:0,D:0,gear:0,sp:0,s:0,push:0,yaw:0,lv:1.5,fade:0,msg:'',msg2:'',msgT:0,auto:0,manual:0,hint:0,crashX:0,shake:0,near:0,scrape:0,beat:0,cleared:0,row:0};
+const S={mode:'title',sector:1,night:0,loop:0,score:0,lives:3,kills:0,t:0,tm:0,D:0,gear:0,sp:0,go:9,top:2,visits:1,s:0,push:0,yaw:0,lv:1.5,fade:0,msg:'',msg2:'',msgT:0,auto:0,manual:0,hint:0,crashX:0,shake:0,near:0,scrape:0,beat:0,cleared:0,row:0};
 const wanted=()=>S.night?NIGHT[(S.sector-1)%4]:DAY[(S.sector-1)%8];
 const best={score:store.get('best',0),sector:store.get('sector',1)};
 let rows=[],bikes=[],shot=null,debris=[],wrecks=[],visitor=null,visitT=6,halfW=142;
@@ -201,7 +201,7 @@ function spawn(n){const p=rows[rows.length-1],row={n,th:0,h:0,k:'',fl:0,lim:99,l
  if(!row.k&&n%2===0&&!quiet&&!(row.cut&&row.wall>.12)){const e=DENS[min(7,S.sector-1+S.loop)]*2.05;let m=floor(e)+(random()<e%1?1:0),guard=40;while(m>0&&guard--){const x=rnd(-31,31);if(row.trees.some(t=>abs(t.x-x)<3.6))continue;m--;if(row.tw>.1&&abs(x-c)<1.7)continue;if(row.cut&&abs(x-c)<max(row.lim+1.6,row.clr||0))continue;row.trees.push({x,k:floor(random()*3),s:rnd(.9,1.12),b:random()<.6?0:1})}}
  if(!row.k)for(let i=0;i<9;i++){const u=rnd(-1,1),x=c*.3+u*abs(u)*22,k=random();if(row.tw>.1&&abs(x-c)<1.1)continue;row.bits.push([x,k<.86?floor(random()*3):3,rnd(.6,1.25),random()<.5?1:-1])}
  row.trees.sort((a,b)=>a.x-b.x);rows.push(row)}
-function reset(sector,night){rows=[];debris=[];wrecks=[];shot=null;visitor=null;visitT=rnd(14,24);S.D=0;S.row=0;S.yaw=rnd(0,100);S.s=tapN=S.kick=S.scrape=0;Object.assign(W0,{amp:0,av:0,ph:rnd(0,6),trail:1,trailOn:1,trailT:50,bend:0,feat:null,next:62,last:''});S.sector=sector;S.night=night;S.kills=0;S.lv=1.2;
+function reset(sector,night){rows=[];debris=[];wrecks=[];shot=null;visitor=null;visitT=rnd(8,14);S.D=0;S.row=0;S.yaw=rnd(0,100);S.s=tapN=S.kick=S.scrape=0;Object.assign(W0,{amp:0,av:0,ph:rnd(0,6),trail:1,trailOn:1,trailT:50,bend:0,feat:null,next:62,last:''});S.sector=sector;S.night=night;S.kills=0;S.lv=0;S.visits=sector%2;
  for(let n=-4;n<=FAR;n++){spawn(n);const r=rows[rows.length-1];if(n<13)r.trees=[]}newBikes()}
 const newBikes=()=>(S.flee=0,bikes=[0,1].map(i=>({i,c:i?rnd(2,7):rnd(-7,-2),v:0,go:0,hold:rnd(2,6),dead:0,lean:0})));
 const say=(a,b='',t=2.4)=>{S.msg=a;S.msg2=b;S.msgT=t};
@@ -228,14 +228,17 @@ addEventListener('keydown',e=>{const k=MAP[e.code];if(k){touch.on=false;if(!e.re
 addEventListener('keyup',e=>{const k=MAP[e.code];if(k)keys[k]=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0;thumbs.clear();feel();if(!S.auto)pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pause();snd.sleep()}else snd.wake()});
-addEventListener('pointerdown',e=>{snd.wake();if(e.pointerType==='mouse'){latch.f=1;if(inMenu()){latch.ok=1;pickAt(e)}return}touch.on=true;if(inMenu()){latch.ok=1;pickAt(e);return}if(e.clientY<innerHeight*.14&&abs(e.clientX/innerWidth-.5)<.07){pause();return}press(e,zone(e))});
+addEventListener('pointerdown',e=>{snd.wake();if(e.pointerType==='mouse'){latch.f=1;if(inMenu()){latch.ok=1;pickAt(e)}return}touch.on=true;if(inMenu()){latch.ok=1;wantFull=!document.fullscreenElement;pickAt(e);return}if(e.clientY<innerHeight*.14&&abs(e.clientX/innerWidth-.5)<.07){pause();return}press(e,zone(e))});
 const pickAt=e=>{const m=menu(),y=clamp((e.clientY/innerHeight-.5)*cv.height/VH+.5);if(m.length)S.sel=clamp(round((y*160-MENUY-3)/MENUH),0,m.length-1)};
 addEventListener('pointermove',e=>{if(e.pointerType==='mouse'&&inMenu()&&(e.movementX||e.movementY)){document.body.style.cursor='default';pickAt(e)}const z=thumbs.get(e.pointerId);if(z&&zone(e)!==z)press(e,zone(e))});
-for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{snd.wake();thumbs.delete(e.pointerId);feel()});
+for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{snd.wake();thumbs.delete(e.pointerId);feel();if(wantFull&&n==='pointerup'){wantFull=0;fullScreen()}});
+/* a tap on a menu fills the phone's screen and turns it sideways. Leaving full screen pauses the ride */
+let wantFull=0;function fullScreen(){const d=document.documentElement;if(installed||window.jsconsole||!d.requestFullscreen)return;try{const p=d.requestFullscreen({navigationUI:'hide'});p&&p.then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{})}catch(e){}}
+document.addEventListener('fullscreenchange',()=>{size();if(!document.fullscreenElement&&touch.on&&!S.auto)pause()});
 for(const n of['touchstart','gesturestart','contextmenu'])addEventListener(n,e=>e.preventDefault(),{passive:false});addEventListener('touchend',()=>snd.wake());
 function readInput(){let st=(keys.r?1:0)-(keys.l?1:0)+touch.steer,u=keys.u,d=keys.d,f=keys.f||touch.fire,p=keys.p,ok=keys.ok||keys.f||latch.ok,pads=[];latch.ok=0;try{pads=navigator.getGamepads?navigator.getGamepads():[]}catch(e){}
  for(const q of pads){if(!q||!q.connected)continue;const b=i=>q.buttons[i]&&q.buttons[i].pressed?1:0,ax=q.axes[0]||0,ay=q.axes[1]||0,fx=abs(ax)>.25?clamp(ax*1.25,-1,1):0;st+=fx+b(15)-b(14);u=u||ay<-.5||b(12)||b(7)||b(5);d=d||ay>.6&&ay>abs(ax)||b(13)||b(6)||b(4);f=f||b(0)||b(1)||b(2)||b(3);p=p||b(9);ok=ok||b(0)||b(1)||b(9)}
- if(pads.length){for(const q of pads)if(q&&q.connected)touch.pad=1}if(touch.on&&(S.mode==='ride'||S.mode==='clear'))S.gear=3;
+ if(pads.length){for(const q of pads)if(q&&q.connected)touch.pad=1}if(touch.on&&(S.mode==='ride'||S.mode==='clear')){S.top=3;if(S.go>=9)S.gear=3}
  st=clamp(st,-1,1);const n={l:st<-.4,r:st>.4,u:!!u,d:!!d,f:!!f,p:!!p,ok:!!ok};for(const k in n){hit[k]=n[k]&&!prev[k];prev[k]=n[k];if(hit[k]){snd.wake();if(k in latch)latch[k]=1}}
  I.steer=st;I.up=n.u;I.down=n.d;I.fire=n.f}
 
@@ -248,8 +251,12 @@ function menu(){const snds=['SOUND: '+(snd.muted?'OFF':'ON'),()=>snd.mute()],q=w
 S.sel=0;
 function menuStep(){const m=menu();if(!m.length)return;S.sel=clamp(S.sel,0,m.length-1);if(hit.u||hit.d){S.sel=(S.sel+(hit.d?1:m.length-1))%m.length;snd.tick()}if(S.tm>.25&&(hit.ok||S.mode==='pause'&&hit.p)){if(hit.p)resume();else m[S.sel][1]()}}
 const setMode=m=>{if(m==='ride')document.body.style.cursor='none';S.mode=m;S.tm=0;S.sel=0;for(const k in latch)latch[k]=0};
-function start(sec){S.from=sec;S.score=0;S.lives=3;S.loop=0;S.auto=0;S.gear=fast()?3:2;S.sp=0;S.shown=0;touch.show=5;thumbs.clear();feel();reset(sec,0);snap();setMode('ride');say('DAY PATROL','SECTOR '+sec);S.hint=sec===1?1:0;snd.start()}
-function title(){S.auto=1;S.loop=0;S.lives=3;S.gear=3;S.sp=1;reset(1+floor(random()*3),random()<.35?1:0);snap();setMode('title')}
+/* every ride sets off from a crawl and winds up through the gears, so you hear the engine climb */
+function setOff(){S.go=0;S.gear=1;S.top=fast()?3:2}
+function windUp(dt){S.go+=dt;const g=min(S.top,S.go<GO2?1:S.go<GO3?2:3);if(g>S.gear)snd.gear(1);S.gear=g;if(S.go>=GO3||g===S.top&&S.go>=GO2)S.go=9}
+const GO2=.6,GO3=1.4;
+function start(sec){S.from=sec;S.score=0;S.lives=3;S.loop=0;S.auto=0;setOff();S.sp=0;S.shown=0;touch.show=5;thumbs.clear();feel();reset(sec,0);snap();setMode('ride');say('DAY PATROL','SECTOR '+sec);S.hint=sec===1?1:0;snd.start()}
+function title(){S.go=9;S.auto=1;S.loop=0;S.lives=3;S.gear=3;S.sp=1;reset(1+floor(random()*3),random()<.35?1:0);snap();setMode('title')}
 function snap(){for(const k in pal)if(k!=='dark')pal[k]=wanted()[k].slice();pal.dark=S.night}
 let was=null;const pause=()=>{if(S.mode!=='ride'&&S.mode!=='clear'&&S.mode!=='crash')return;if(S.auto)return;keep();was=[S.mode,S.tm];setMode('pause')},resume=()=>{const w=was;setMode(w[0]);S.tm=w[1]};
 
@@ -265,7 +272,7 @@ function step(dt){S.t+=dt;S.tm+=dt;S.shake=max(0,S.shake-dt*3);S.msgT-=dt;
  const w=wanted(),k=1-exp(-dt/(S.mode==='clear'?1.15:.5));for(const q in pal)if(q!=='dark')for(let i=0;i<3;i++)pal[q][i]+=(w[q][i]-pal[q][i])*k;pal.dark+=(S.night-pal.dark)*k;
  if(S.mode==='crash'){crashStep(dt);return}if(S.mode==='over')return;
  /* throttle: three gears, and the bike holds whichever you leave it in */
- if(S.auto){S.gear=3}else{if(latch.u||I.up&&S.gearT<=0){if(S.gear<3){S.gear++;snd.gear(1)}S.gearT=.2;latch.u=0}else if(latch.d||I.down&&S.gearT<=0){if(S.gear>1){S.gear--;snd.gear(-1)}S.gearT=.2;latch.d=0}}S.gearT=(S.gearT||0)-dt;
+ if(S.auto){S.gear=3}else if(S.go<9){if(latch.u){S.top=3;latch.u=0}if(latch.d){S.top=1;S.go=9;S.gear=1;latch.d=0}else windUp(dt)}else{if(latch.u||I.up&&S.gearT<=0){if(S.gear<3){S.gear++;snd.gear(1)}S.gearT=.2;latch.u=0}else if(latch.d||I.down&&S.gearT<=0){if(S.gear>1){S.gear--;snd.gear(-1)}S.gearT=.2;latch.d=0}}S.gearT=(S.gearT||0)-dt;
  const sp=1/BEAT[max(1,S.gear)];S.sp+=(sp-S.sp)*(1-exp(-dt/.07));const full=S.gear===3&&S.sp>7;
  /* steering: straight on, straight off. A tap always counts for one whole beat, however short */
  let want=S.auto?robot():I.steer;if(latch.l){tapS=-1;tapN=1;latch.l=0}if(latch.r){tapS=1;tapN=1;latch.r=0}
@@ -280,8 +287,8 @@ function step(dt){S.t+=dt;S.tm+=dt;S.shake=max(0,S.shake-dt*3);S.msgT-=dt;
  bikeStep(dt,dr,s,full);shotStep(dt,dr,s,full);visit(dt,dr,s);
  for(const p of debris){p.t-=dt;p.r-=dr*p.w;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy-=p.g*dt;if(p.y<0){p.y=0;p.vy*=-.35;p.vx*=.6}p.a+=p.va*dt;p.th-=s*N(p.r)/M(max(p.r,-3))*dr}debris=debris.filter(p=>p.t>0&&p.r>NEAR);
  for(const p of wrecks){const r0=p.r;p.r-=dr;p.t+=dt;p.th-=s*N(p.r)/M(max(p.r,-3))*dr;if(r0>.6&&p.r<=.6)snd.pass(clamp(p.th*5/14,-1,1),1)}wrecks=wrecks.filter(p=>p.r>NEAR);
- if(S.mode==='clear'){if(!S.turned&&S.tm>1.1){S.turned=1;keep();if(S.night){S.night=0;S.sector++;if(S.sector>8){S.sector=1;S.loop+=8;S.score+=15000;say('ALL SECTORS CLEAR','BONUS 15000',3)}if(S.sector>best.sector&&!S.auto){best.sector=S.sector;store.set('sector',best.sector)}}else S.night=1;snd.siren(S.night)}
-  if(S.tm>3.4){S.kills=0;S.lv=.9;newBikes();setMode(S.auto?'title':'ride');say(S.night?'NIGHT PATROL':'DAY PATROL','SECTOR '+S.sector)}}
+ if(S.mode==='clear'){if(!S.turned&&S.tm>1.1){S.turned=1;keep();if(S.night){S.night=0;S.sector++;if(S.sector>8){S.sector=1;S.loop+=8;S.score+=15000;say('ALL SECTORS CLEAR','BONUS 15000',3)}if(S.sector>best.sector&&!S.auto){best.sector=S.sector;store.set('sector',best.sector)}}else S.night=1;snd.siren(S.night);if(!S.auto){S.top=S.gear;S.go=-2.3}}
+  if(S.tm>3.4){S.kills=0;S.lv=0;S.visits=S.sector%2;newBikes();setMode(S.auto?'title':'ride');say(S.night?'NIGHT PATROL':'DAY PATROL','SECTOR '+S.sector)}}
  if(S.auto&&S.mode==='title'&&S.D>3000)title()}
 function arrive(q){for(const t of q.trees){const c=5*(q.th+t.x);if(abs(c)<HIT){if(S.auto===2){S.hits=(S.hits||0)+1;continue}if(S.auto)continue;crash(c,t);return}
   if(abs(c)<13)snd.pass(clamp(c/12,-1,1),abs(c)<5.6?1:.45*(1-abs(c)/16));if(abs(c)<5.2)S.near=1}
@@ -290,7 +297,7 @@ function arrive(q){for(const t of q.trees){const c=5*(q.th+t.x);if(abs(c)<HIT){i
 /* ───────── the two riders ───────── */
 const bikeR=()=>lerp(17,8.2,S.lv/3);
 function bikeStep(dt,dr,s,full){if(S.mode==='clear')return;
- const seen=bikes.some(b=>!b.dead&&abs(b.c)<halfW/8);if(S.flee>0){S.flee-=dr;S.lv=max(0,S.lv-dr*.14)}else S.lv=clamp(S.lv+(full?(seen?dr/30:0):-dr*.45),0,3);
+ const seen=bikes.some(b=>!b.dead&&abs(b.c)<halfW/8);if(S.flee>0){S.flee-=dr;S.lv=max(0,S.lv-dr*.14)}else S.lv=clamp(S.lv+(full?(seen?dr/30:0):S.go<9?0:-dr*.45),0,3);
  if(full&&seen){S.run=(S.run||0)+dr;while(S.run>=1){S.run--;S.score++}}
  const r=bikeR(),e=halfW/8+1.5;for(const b of bikes){if(b.dead)continue;b.hold-=dr;if(b.hold<=0){const q=floor(random()*8);b.hold=q+1;b.go=[-1,0,1,b.go][q%4]}
   let go=b.go;/* they know the wood: they lean round whatever is just ahead of them */
@@ -307,7 +314,8 @@ function shotStep(dt,dr,s,full){
  const R=u=>8.2*pow(u/3.4,.85),a=R(u0),b=R(shot.u);
  for(const q of rows){const r=rel(q);if(r<a-dr-.01||r>=b)continue;for(const t of q.trees)if(abs(colOf(q,t.x)-shot.c)<W(r)/16+.14){chips(q.th+t.x,r);snd.tok(clamp(shot.c/14,-1,1));shot=null;latch.f=0;return}}
  if(S.lv>2.9){for(const k of bikes)if(!k.dead&&u0<3.55&&shot.u>=2.75&&abs(k.c-shot.c)<.7){kill(k);const g=shot.again;shot=null;latch.f=0;return}
-  if(visitor&&!visitor.dead&&shot.u>3.1&&abs(visitor.c-shot.c)<1.25&&visitor.y<7){visitor.dead=1;S.score+=2000;visitor.pop=0;snd.boom(.7);say('2000','',1);shot=null;return}}
+  }
+ if(visitor&&!visitor.dead&&shot.u>3&&abs(visitor.c-shot.c)<1.5&&visitor.y<8){visitor.dead=1;S.score+=2000;visitor.pop=0;buzz(18);snd.boom(.7);say('2000','',1);shot=null;latch.f=0;return}
  if(shot.u>4.1){const g=shot.again;shot=null;if(g)latch.f=1}}
 const shotAt=u=>{const k=clamp(u/3.4,0,1.25);return{y:lerp(HZ+36,HZ+G(8.2)-hillAt(8.2)-8,k),s:lerp(5.2,1.7,min(1,k))}};
 function chips(th,r){for(let i=0;i<9;i++)debris.push({th,r:r-.1,w:.9,x:rnd(-.1,.1),y:rnd(.08,.16),vx:rnd(-.8,.8),vy:rnd(0,.5),g:1.2,t:rnd(.4,.9),s:rnd(.3,.8),a:rnd(0,6),va:rnd(-12,12),k:'shard'+(i%3),c:i%3?[.95,.5,.45]:[1,.8,.6]})}
@@ -316,15 +324,17 @@ function kill(b){buzz(18);b.dead=1;S.kills++;S.flee=S.kills<2?4:0;S.score+=1000;
  if(S.kills>=2){if(S.auto){S.kills=0;S.lv=.9;S.night^=1;if(!S.night)S.sector=S.sector%8+1;newBikes();return}setMode('clear');S.turned=0;S.hint=0}}
 
 /* ───────── something worth 2000 crosses the skyline ───────── */
-function visit(dt,dr,s){if(!visitor){visitT-=dr;if(visitT<0&&S.mode!=='clear')visitor={k:S.sector%2?'heli':'tank',c:-halfW/8-2,y:0,dead:0};return}
- const v=visitor;if(v.dead){v.pop+=dt;v.c-=s*dr;if(v.pop>1.2){visitor=null;visitT=60}return}
- v.c+=dt/.135-s*dr;v.y=v.k==='heli'?lerp(6,34,smooth((abs(v.c)-3)/9)):0;if(v.c>halfW/8+3||v.c<-halfW/8-14){visitor=null;visitT=52}}
+/* a tank trundles along it; a helicopter comes in, sets down for a few seconds and leaves. They take turns. */
+function visit(dt,dr,s){const E=halfW/8+3;if(!visitor){visitT-=dr;if(visitT<0&&S.mode!=='clear'){visitor={k:S.visits++%2?'heli':'tank',c:-E,y:34,dead:0,at:rnd(-5,2),down:0,vx:1/.135};if(visitor.k==='tank'){visitor.y=0;visitor.vx=4.6}}return}
+ const v=visitor;v.c-=s*dr;v.at-=s*dr;if(v.dead){v.pop+=dt;if(v.pop>1.2){visitor=null;visitT=60}return}
+ if(v.k==='heli'){const d=v.at-v.c;if(v.down<=0&&d>.15){v.vx=min(1/.135,.7+d*1.1);v.y=34*smooth((d-.6)/11)}else if(v.down<3.4){v.down+=dt;v.vx=0;v.y=0}else{v.down+=dt;const u=v.down-3.4;v.vx=min(1/.135,u*u*5);v.y=34*smooth(u/2.6)}}
+ v.c+=v.vx*dt;if(v.c>E||v.c<-E-12){visitor=null;visitT=45}}
 
 /* ───────── hitting a tree ───────── */
 function crash(c,t){buzz([40,30,90]);S.crashX=c;S.crashB=t.k===9?2:t.b||0;setMode('crash');S.lives--;S.shake=1;shot=null;snd.crash();keep()}
 const keep=()=>{if(!S.auto&&S.score>best.score){best.score=S.score;store.set('best',best.score)}};addEventListener('pagehide',()=>keep());
 function crashStep(dt){if(S.tm<1.05)return;if(S.lives<=0){setMode('over');snd.over();return}
- for(const q of rows)if(rel(q)<13)q.trees=[];wrecks=[];debris=[];S.gear=fast()?3:2;S.sp=1.5;S.s=0;tapN=0;S.lv=max(0,S.lv-1.2);setMode(S.kills>=2?'clear':'ride')}
+ for(const q of rows)if(rel(q)<13)q.trees=[];wrecks=[];debris=[];{const w=S.go<0?S.go:0;setOff();S.go=w}S.sp=1.5;S.s=0;tapN=0;S.lv=min(S.lv,.6);setMode(S.kills>=2?'clear':'ride')}
 
 /* ───────── sound: the engine is the music ───────── */
 /* A train of short pulses, one breath per arriving row, with a fast two-note purr inside it and a very slow drift
@@ -487,7 +497,7 @@ function render(){nq=0;const asp=cv.width/VH;halfW=80*asp;base=rows[0].n;const D
  for(let l=0;l<2;l++){const c=l?pal.r2:pal.r1,P=640;let px=0,py=0;for(let i=0;i<=56;i++){const X=-halfW+i/56*halfW*2,a=(X+yaw)/P*PI*2,h=l?5+2.6*sin(a*5+1)+1.6*sin(a*11)+.8*sin(a*23):9.5+4*sin(a*3)+2.6*sin(a*7+2)+1.2*sin(a*17+1);if(i)quad(px,hz-py,X,hz-h,X,hz+2,px,hz+2,TX.px,c,1,BLACK,0,mix3(c,fc,.55));px=X;py=h}}
  for(let i=-2;i<4;i++){const w=150,x=i*w-((yaw%w)+w)%w;box(x,hz-3.4,w,4.4,TX.treeline,mix3(pal.r2,pal.g2,.4),.9)}
  quad(-halfW,hz-.2,halfW,hz-.2,halfW,170,-halfW,170,TX.px,mix3(pal.g2,fc,.66),1);
- if(visitor)drawVisitor(hz);
+ if(visitor)drawVisitor(skyline());
  /* the world, far to near */
  const rb=bikeR();let bikesDone=S.mode==='clear',pend=[...wrecks.map(w=>({r:w.r,f:()=>drawWreck(w)})),...debris.map(p=>({r:p.r,f:()=>drawBit(p)}))].sort((a,b)=>b.r-a.r),pi=0;
  const things=lo=>{while(pi<pend.length&&pend[pi].r>=lo)pend[pi++].f()};
@@ -532,8 +542,13 @@ function mouth(q,r){const n=pal.dark,o=q.th+q.lc,m=M(r)*COL,f=fogOf(r),li=1-n*(.
  for(const s of[0,12]){const a=P[s],k=s?1:-1;quad(a[2],Yh(r,.36),a[2]+k*9*m,Yh(r,.1),a[2]+k*13*m,Y(r)+1,a[2],Y(r)+1,TX.px,mul3(pal.g2,li*.9),1,pal.hor,f)}
  for(let j=0;j<12;j++){const a=ARCH[j],b=ARCH[j+1],e=1.12;quad((o+a[0]*BORE*e)*m,Yh(r,a[1]*BH*e),(o+b[0]*BORE*e)*m,Yh(r,b[1]*BH*e),(o+b[0]*BORE)*m,Yh(r,b[1]*BH),(o+a[0]*BORE)*m,Yh(r,a[1]*BH),TX.px,mul3(j%2?[.95,.86,.7]:[.8,.7,.56],li),1,pal.hor,f*.8)}
  if(rel(rows[rows.length-1])<=FAR+1&&rows[rows.length-1].k==='tunnel'){}}
+/* the highest ground in sight: a near brow can stand well above the far horizon */
+function skyline(){let y=HZ+OY;for(let r=.5;r<FAR-1;r+=.5)y=min(y,Y(r));return y+.3}
 function drawVisitor(hz){const v=visitor,x=v.c*COL;if(v.dead){const k=v.pop;for(let i=0;i<5;i++){const a=i*1.9,s=(5+i)*(.5+k*1.6);box(x+cos(a)*k*7-s/2,hz-5-v.y+sin(a)*k*4-k*5-s/2,s,s,TX.puff,k<.16?[1,.86,.6]:mix3([1,.42,.12],[.16,.14,.17],clamp(k*1.9)),clamp(1.3-k*1.15))}return}
- const c=mix3(WHITE,pal.hor,.12),d=mul3(c,1-pal.dark*.3);if(v.k==='tank')box(x-9,hz-7.2,18,7.8,TX.tank,d);else{const y=hz-9-v.y;box(x-9,y,18,7.8,TX.heli,d);const s=9*(.35+.65*abs(sin(S.t*31)));box(x+3-s,y+.6,s*2,1.4,TX.rotor,d,.9)}}
+ const n=pal.dark,d=mul3(mix3(WHITE,pal.hor,.08),1-n*.3),e=[.13,.13,.17],w=22,h=9.5,dust=mix3([.8,.72,.58],pal.hor,.4);
+ const puffs=(x0,k,q)=>{for(let i=0;i<4;i++){const u=(S.t*1.5+i/4)%1,z=(2+5*u)*q;box(x0+k(i,u)-z/2,hz-z*.62,z,z*.8,TX.puff,mul3(dust,1-n*.55),.75*(1-u))}};
+ if(v.k==='tank'){puffs(x-9,(i,u)=>-9*u,1);box(x-w/2-.5,hz-h+.1,w+1,h+.9,TX.tank,e,.8);box(x-w/2,hz-h+.6,w,h,TX.tank,[d[0]*.66,d[1]*.71,d[2]*.6]);if(n>.3)box(x+4,hz-9,9,9,TX.soft,[1,.85,.5],1+n*.5)}
+ else{const y=hz-h+.4-v.y,s=11*(.35+.65*abs(sin(S.t*31)));if(v.y<7)puffs(x,(i,u)=>(i%2?1:-1)*(4+13*u),1-v.y/7);box(x-w/2-.5,y-.5,w+1,h+1,TX.heli,e,.8);box(x-w/2,y,w,h,TX.heli,d);box(x+4-s,y+.8,s*2,1.6,TX.rotor,d,.9);if(S.t%.8<.14)box(x-13,y-3,6,6,TX.soft,[1,.25,.2],1.8)}}
 function drawBikes(r){const h=lerp(6.6,17,pow(S.lv/3,1.25)),w=h*.62,y=Y(r),n=pal.dark,dim=rows[idx(S.D+r)].k==='tunnel'?.72:1;for(const b of bikes){if(b.dead)continue;const x=b.c*COL,a=b.lean*.34,li=(1-n*.12)*dim;box(x-w*.6,y-h*.06,w*1.2,h*.12,TX.soft,BLACK,.5);spin(x+sin(a)*h*.5,y-h*.5*cos(a)+.2,w,h,a,TX['biker'+b.i],mul3(WHITE,li),1,pal.hor,fogOf(r)*.35);const s=h*(.3+.14*S.lv/3)*(1+n);box(x+sin(a)*h*.36-s/2,y-h*.36-s/2,s,s,TX.soft,[1,.2,.1],2+.4+.35*n)}}
 const px2=(th,r,x)=>(M(r)*th+x*T(r)/T(8)*.9)*COL;
 function drawWreck(w){/* the pop, then what is left of it comes back past you */const k=w.t,r=w.r,z0=min(T(r)*.1,30)*.82,z=z0*(1+1.7*clamp(1-k/.3)),x=px2(w.th,r,0),y=Y(r),n=9,near=clamp((r+1.5)/3.5);if(r<-1.5)return;
@@ -560,7 +575,7 @@ function hud(){const c=[.97,.94,.88],m=[1,.52,.62],L=-halfW+max(6,safe[0]),R=hal
  if(S.mode!=='title'){S.shown=(S.shown||0)+max(0,min(S.score-S.shown,max(1,ceil((S.score-S.shown)*.16))));shade(String(floor(S.shown)).padStart(6,'0'),L,139-up,9,c);for(let i=0;i<3;i++){const x=L+i*6.4;box(x,151-up,3.8,6.2,TX.biker0,i<S.lives-(S.mode==='crash'?0:0)?WHITE:[.12,.12,.14],i<S.lives?1:.55)}
   shade('BEST '+String(max(best.score,S.score)).padStart(6,'0'),R,141-up,5,c,1,1);shade('SECTOR '+(S.sector+S.loop)+(S.night?' NIGHT':' DAY'),R,151-up,5,c,1,1)}
  if(S.msgT>0&&(S.mode==='ride'||S.mode==='clear')){const a=clamp(S.msgT*3);shade(S.msg,0,HZ+13,9,c,a,.5);if(S.msg2)shade(S.msg2,0,HZ+25,6,m,a,.5)}
- else if(S.hint&&S.mode==='ride'){if(S.gear<3)shade('PUSH UP TO GO FLAT OUT',0,HZ+24,5,c,.85,.5);else if(S.lv>2.9)shade('IN RANGE. FIRE!',0,HZ+24,5,c,.85,.5)}
+ else if(S.hint&&S.mode==='ride'){if(S.gear<3){if(S.go>=9)shade('PUSH UP TO GO FLAT OUT',0,HZ+24,5,c,.85,.5)}else if(S.lv>2.9)shade('IN RANGE. FIRE!',0,HZ+24,5,c,.85,.5)}
  if(S.mode==='title'||S.mode==='pause'||S.mode==='over'){box(-halfW,-5,halfW*2,170,TX.px,[.02,.02,.05],S.mode==='title'?.3:.55);
   if(S.mode==='title'){shade('TREELINE',0,26,30,[1,.96,.9],1,.5);shade('TWO RIDERS. ONE FOREST. DO NOT HIT THE TREES.',0,62,5,m,1,.5);if(best.score)shade('BEST '+best.score,0,140,5,c,.85,.5);shade(touch.on?(VH<cv.height?'TURN YOUR PHONE SIDEWAYS FOR A BIGGER PICTURE':'TOP CORNERS STEER. BOTTOM CORNERS FIRE.'):touch.pad?'STICK STEERS. UP: FASTER. DOWN: SLOWER. ANY BUTTON FIRES.':'1 LEFT. 0 RIGHT. 9 FASTER. 8 SLOWER. SPACE FIRES. ARROWS WORK TOO.',0,150-up,touch.on?5:4,c,.8,.5)}
   else if(S.mode==='pause')shade('PAUSED',0,48,18,c,1,.5);else{shade('GAME OVER',0,38,20,c,clamp(S.tm*2),.5);shade(String(S.score),0,62,11,m,clamp(S.tm*2-.6),.5)}
