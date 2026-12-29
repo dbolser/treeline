@@ -16,7 +16,7 @@ Helicopters and tanks on the skyline are worth 2000, also in range only; a helic
 |---|---|---|---|---|
 | Keyboard | `1` or left arrow | `0` or right arrow | space | `9` / `8` or up / down |
 | Phone | top left | top right | bottom left or bottom right | winds up to top speed by itself |
-| Gamepad | stick | stick | any face button | stick up / down |
+| Gamepad | left, or left shoulder | right, or right shoulder | right button (`A` on a SNES pad) | bottom button (`B`) / left button (`Y`) |
 
 Try `1` and `0`, one hand on each side of the keyboard. `M` turns the sound off.
 
