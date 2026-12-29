@@ -2,9 +2,9 @@
 
 Two riders. One forest. Do not hit the trees.
 
-**[Play it](https://dbolser.github.io/treeline/)**
+**[Play it](https://dbolser.github.io/treeline/)** · **[Watch the trailer](https://dbolser.github.io/treeline/trailer/)**
 
-![Treeline](icons/cover.png)
+[![Watch the Treeline trailer](trailer/readme.jpg)](https://dbolser.github.io/treeline/trailer/)
 
 A first-person motorbike chase in the spirit of the 1983 home computer games. Ride flat out between the trees, close on the two riders and shoot them down: once by day, once by night, then on to the next, thicker sector. There are hills, trails, bridges and tunnels. The land has no edge: keep going left and you find other clearings, thickets and trails. Every tunnel and every bridge can also be ridden round. At night you see what your headlamp reaches, and it points where you steer.
 

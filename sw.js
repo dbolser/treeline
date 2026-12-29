@@ -6,6 +6,7 @@ self.addEventListener('activate', e => e.waitUntil(caches.keys()
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  if (u.pathname.startsWith(new URL('./trailer/', location).pathname)) return;   // the video is not part of the game: never saved
   const page = e.request.mode === 'navigate', home = new URL('./', location).pathname;
   if (page && u.pathname !== home && u.pathname !== home + 'index.html') return;
   const key = page ? './' : e.request;
