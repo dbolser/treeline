@@ -173,7 +173,13 @@ const shade=(s,x,y,h,c,a=1,al=0)=>{const o=h<7?h*.1:0;if(o)for(const [i,j] of[[-
 
 /* ───────── game state ───────── */
 const DENS=[1,1.5,2.1,2.7,3.2,3.7,4.1,4.4];            /* trees per 30 columns on every other row */
-const S={mode:'title',sector:1,night:0,loop:0,score:0,lives:3,kills:0,t:0,tm:0,D:0,gear:0,sp:0,vis:0,go:9,top:2,visits:1,s:0,push:0,yaw:0,lv:1.5,fade:0,msg:'',msg2:'',msgT:0,auto:0,manual:0,hint:0,crashX:0,shake:0,near:0,scrape:0,beat:0,cleared:0,row:0,beam:0,lampT:9};
+/* Luck. Every ride is dealt its own wood, thin or thick, and keeps it to the end; each sector is then a little thinner or thicker than
+   its neighbours. Nothing says so on screen: you just notice, and think 'this is the run'. Most rides are near the middle (a bell curve),
+   one in twenty has half the trees and one in twenty twice as many, much as in 1983. The top is squeezed so there is always a way through */
+const bell=()=>clamp(sqrt(-2*log(1-random()))*cos(2*PI*random()),-2.2,2.2);
+const deal=run=>{if(run)S.luck=.42*bell();S.patch=.12*bell()};
+const density=()=>{const d=DENS[min(7,S.sector-1+S.loop)]*exp(S.luck+S.patch);return d>4.4?4.4+(d-4.4)*.35:d};
+const S={luck:0,patch:0,mode:'title',sector:1,night:0,loop:0,score:0,lives:3,kills:0,t:0,tm:0,D:0,gear:0,sp:0,vis:0,go:9,top:2,visits:1,s:0,push:0,yaw:0,lv:1.5,fade:0,msg:'',msg2:'',msgT:0,auto:0,manual:0,hint:0,crashX:0,shake:0,near:0,scrape:0,beat:0,cleared:0,row:0,beam:0,lampT:9};
 const wanted=()=>S.night?NIGHT[(S.sector-1)%4]:DAY[(S.sector-1)%8];
 const best={score:store.get('best',0),sector:store.get('sector',1)};
 let rows=[],bikes=[],shot=null,debris=[],wrecks=[],visitor=null,visitT=6,halfW=142;
@@ -187,7 +193,7 @@ const W0={amp:0,want:0,ph:0,trail:0,trailOn:1,trailT:40,bend:0,feat:null,next:70
    you can see them, make for them, or keep going the other way and find different ones. There is no edge */
 const LAND=46,SEE=26;   /* how far to either side the wood is planted; beyond SEE columns nothing far off is in the picture */
 const dice=(i,j)=>{const v=sin(i*127.1+j*311.7+W0.seed)*43758.5453;return v-floor(v)};
-const thick=(X,n)=>{const x=X/21,y=n/42,i=floor(x),j=floor(y),u=smooth(x-i),v=smooth(y-j);return clamp(3.1*(lerp(lerp(dice(i,j),dice(i+1,j),u),lerp(dice(i,j+1),dice(i+1,j+1),u),v)-.5)+.95,.08,1.55)};
+const thick=(X,n)=>{const x=X/21,y=n/42,i=floor(x),j=floor(y),u=smooth(x-i),v=smooth(y-j);return clamp(3.1*(lerp(lerp(dice(i,j),dice(i+1,j),u),lerp(dice(i,j+1),dice(i+1,j+1),u),v)-.5)+.95+.8*max(0,S.luck+S.patch),.08,1.55)};   /* in a thick wood the clearings close up too */
 const DECK=1.75,BORE=1.95,FLANK=4.1,NOSE=2.7,POOL=6.2,BANK=.75;   /* half widths: deck, bore, the hill round a tunnel; the tips of the hill's two noses; the water a bridge crosses, at its widest; how near its edge you get */
 /* the rock on either side of a tunnel, from its noses (u=0) to the bore (u=1). vi and vo: its inner and outer edge */
 function rock(row,u,m){row.vi=lerp(NOSE,BORE,u);row.vo=lerp(NOSE,FLANK,smooth(u));row.lim=row.vi-.6*m;row.out=row.vo+.6*m;row.wall=.36*smooth(u*1.15)}
@@ -218,7 +224,7 @@ function spawn(n){const p=rows[rows.length-1],row={n,th:0,h:0,k:'',fl:0,lim:99,o
   else if(i<=f.len){row.k=f.k;row.fl=1;row.lim=DECK-.62;row.i=i;row.len=f.len;row.pool=DECK+.25+(POOL-DECK)*pow(max(0,sin(PI*i/f.len)),.85);row.out=row.pool+BANK;row.clr=row.pool+1.5}
   else{const q=(i-f.len)/8;row.fl=smooth(1-(i-f.len)/5);row.cut=f.k;row.clr=3.4;if(i<f.len+2){row.lim=DECK-.5;row.out=DECK+.3}if(q>=1){W0.feat=null;W0.next=rnd(60,110)}}}
  /* trees: every other row, never closer than 3.6 columns, never on the trail */
- if(n%2===0&&!quiet){const e=DENS[min(7,S.sector-1+S.loop)]*2.05*LAND/31*1.55;let m=floor(e)+(random()<e%1?1:0),guard=60;while(m>0&&guard--){const x=rnd(-LAND,LAND);if(random()>thick(S.yaw+x,n)/1.55){m--;continue}if(row.trees.some(t=>abs(t.x-x)<3.6))continue;m--;if(row.tw>.1&&abs(x-c)<1.7||row.w2>.1&&abs(x-c2)<1.7)continue;if((row.cut||row.k)&&abs(x-c)<(row.vo?max(row.vo+2.3,row.clr||0):max(row.lim+1.6,row.clr||0)))continue;row.trees.push({x,k:floor(random()*3),s:rnd(.9,1.12),b:random()<.6?0:1})}}
+ if(n%2===0&&!quiet){const e=density()*2.05*LAND/31*1.55;let m=floor(e)+(random()<e%1?1:0),guard=60;while(m>0&&guard--){const x=rnd(-LAND,LAND);if(random()>thick(S.yaw+x,n)/1.55){m--;continue}if(row.trees.some(t=>abs(t.x-x)<3.6))continue;m--;if(row.tw>.1&&abs(x-c)<1.7||row.w2>.1&&abs(x-c2)<1.7)continue;if((row.cut||row.k)&&abs(x-c)<(row.vo?max(row.vo+2.3,row.clr||0):max(row.lim+1.6,row.clr||0)))continue;row.trees.push({x,k:floor(random()*3),s:rnd(.9,1.12),b:random()<.6?0:1})}}
  for(let i=0;i<9;i++){const u=rnd(-1,1),x=clamp(c,-14,14)*.3+u*abs(u)*22,k=random();if(row.tw>.1&&abs(x-c)<1.1||row.w2>.1&&abs(x-c2)<1.1||row.pool&&abs(x-c)<row.pool+.35||row.vo&&abs(x-c)<row.vo+.3&&(row.k||abs(x-c)>row.vi-.4))continue;row.bits.push([x,k<.86?floor(random()*3):3,rnd(.6,1.25),random()<.5?1:-1])}
  row.trees.sort((a,b)=>a.x-b.x);rows.push(row)}
 function reset(sector,night){rows=[];debris=[];wrecks=[];shot=null;visitor=null;visitT=rnd(3,12);S.D=0;S.row=0;S.yaw=rnd(0,100);S.s=tapN=S.kick=S.scrape=0;Object.assign(W0,{amp:0,av:0,ph:rnd(0,6),trail:1,trailOn:1,trailT:50,bend:0,feat:null,next:62,last:'',far:0,b2:0,w2:0,on2:0,fork:rnd(14,40),seed:rnd(0,99)});S.sector=sector;S.night=night;S.kills=0;S.lv=S.vis=0;S.visits=sector%2;
@@ -277,8 +283,8 @@ const setMode=m=>{if(m==='ride')document.body.style.cursor='none';S.mode=m;S.tm=
 function setOff(){S.go=0;S.gear=1;S.top=fast()?3:2}
 function windUp(dt){S.go+=dt;const g=min(S.top,S.go<GO2?1:S.go<GO3?2:3);if(g>S.gear)snd.gear(1);S.gear=g;if(S.go>=GO3||g===S.top&&S.go>=GO2)S.go=9}
 const GO2=.53,GO3=.93;
-function start(sec){S.from=sec;S.score=0;S.lives=3;S.loop=0;S.auto=0;setOff();S.sp=0;S.shown=0;touch.show=5;thumbs.clear();feel();reset(sec,0);snap();setMode('ride');say('DAY PATROL','SECTOR '+sec);S.hint=sec===1?1:0;snd.start()}
-function title(){S.go=9;S.auto=1;S.loop=0;S.lives=3;S.gear=3;S.sp=1;reset(1+floor(random()*3),random()<.35?1:0);snap();setMode('title')}
+function start(sec){S.from=sec;S.score=0;S.lives=3;S.loop=0;S.auto=0;setOff();S.sp=0;S.shown=0;touch.show=5;thumbs.clear();feel();deal(1);reset(sec,0);snap();setMode('ride');say('DAY PATROL','SECTOR '+sec);S.hint=sec===1?1:0;snd.start()}
+function title(){S.go=9;S.auto=1;S.loop=0;S.lives=3;S.gear=3;S.sp=1;deal(1);reset(1+floor(random()*3),random()<.35?1:0);snap();setMode('title')}
 function snap(){for(const k in pal)if(k!=='dark')pal[k]=wanted()[k].slice();pal.dark=S.night}
 let was=null;const pause=()=>{if(S.mode!=='ride'&&S.mode!=='clear'&&S.mode!=='crash')return;if(S.auto)return;keep();was=[S.mode,S.tm];setMode('pause')},resume=()=>{const w=was;setMode(w[0]);S.tm=w[1]};
 
@@ -310,7 +316,7 @@ function step(dt){S.t+=dt;S.tm+=dt;S.shake=max(0,S.shake-dt*3);S.msgT-=dt;
  bikeStep(dt,dr,s,full);shotStep(dt,dr,s,full);visit(dt,dr,s);
  for(const p of debris){p.t-=dt;p.r-=dr*p.w;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy-=p.g*dt;if(p.y<0){p.y=0;p.vy*=-.35;p.vx*=.6}p.a+=p.va*dt;p.th-=s*N(p.r)/M(max(p.r,-3))*dr}debris=debris.filter(p=>p.t>0&&p.r>NEAR);
  for(const p of wrecks){const r0=p.r;p.r-=dr;p.t+=dt;p.th-=s*N(p.r)/M(max(p.r,-3))*dr;if(r0>.6&&p.r<=.6)snd.pass(clamp(p.th*5/14,-1,1),1)}wrecks=wrecks.filter(p=>p.r>NEAR);
- if(S.mode==='clear'){if(!S.turned&&S.tm>1.1){S.turned=1;keep();if(S.night){S.night=0;S.sector++;if(S.sector>8){S.sector=1;S.loop+=8;S.score+=15000;say('ALL SECTORS CLEAR','BONUS 15000',3)}if(S.sector>best.sector&&!S.auto){best.sector=S.sector;store.set('sector',best.sector)}}else S.night=1;snd.siren(S.night);if(!S.auto){S.top=S.gear;S.go=-2.3}}
+ if(S.mode==='clear'){if(!S.turned&&S.tm>1.1){S.turned=1;keep();if(S.night){S.night=0;S.sector++;deal(0);if(S.sector>8){S.sector=1;S.loop+=8;S.score+=15000;say('ALL SECTORS CLEAR','BONUS 15000',3)}if(S.sector>best.sector&&!S.auto){best.sector=S.sector;store.set('sector',best.sector)}}else S.night=1;snd.siren(S.night);if(!S.auto){S.top=S.gear;S.go=-2.3}}
   if(S.tm>3.4){S.kills=0;S.lv=0;newBikes();setMode(S.auto?'title':'ride');say(S.night?'NIGHT PATROL':'DAY PATROL','SECTOR '+S.sector)}}
  if(S.auto&&S.mode==='title'&&S.D>3000)title()}
 function arrive(q){for(const t of q.trees){const c=5*(q.th+t.x);if(abs(c)<HIT){if(S.auto===2){S.hits=(S.hits||0)+1;continue}if(S.auto)continue;crash(c,t);return}
@@ -603,7 +609,7 @@ let avg=16.7;function tune(ms){avg+=(ms-avg)*.03;if(avg>21){if(++slow>150&&scale
 let last=0;function advance(dt){readInput();const m=S.mode;if(m==='title'||m==='pause'||m==='over'){menuStep()}else if(hit.p){pause();return}
  if(S.mode==='pause'){S.tm+=dt;return}let t=dt;while(t>1e-6){const h=min(t,1/60);step(h);t-=h}}
 function frame(now){const ms=now-last;last=now;if(!S.manual){if(ms<200)tune(ms);advance(clamp(ms/1000,.001,.1));render();snd.frame();if(S.auto)bakeSome()}requestAnimationFrame(frame)}
-window.treeline={touch,thumbs,get safe(){return safe},S,W0,best,store,get rows(){return rows},get bikes(){return bikes},get shot(){return shot},get wrecks(){return wrecks},get debris(){return debris},get visitor(){return visitor},set visitor(v){visitor=v},get scale(){return scale},get avg(){return avg},reset,start,title,pause,resume,advance,step,render,robot,spawn,plan,crash,kill,setMode,I,latch,keys,snd,errors,stats,G,T,M,N,W,HIT,BEAT,rel,colOf,sheet,pal,wanted,gl,menu,say,bikeR,bikeH,bigness,BEAM,lampOn,fogOf,SEE,DECK,thick,get halfW(){return halfW},get OY(){return OY},inRange,RANGE,shotAt,inTunnel,xAt,Y,skyline};
+window.treeline={deal,density,touch,thumbs,get safe(){return safe},S,W0,best,store,get rows(){return rows},get bikes(){return bikes},get shot(){return shot},get wrecks(){return wrecks},get debris(){return debris},get visitor(){return visitor},set visitor(v){visitor=v},get scale(){return scale},get avg(){return avg},reset,start,title,pause,resume,advance,step,render,robot,spawn,plan,crash,kill,setMode,I,latch,keys,snd,errors,stats,G,T,M,N,W,HIT,BEAT,rel,colOf,sheet,pal,wanted,gl,menu,say,bikeR,bikeH,bigness,BEAM,lampOn,fogOf,SEE,DECK,thick,get halfW(){return halfW},get OY(){return OY},inRange,RANGE,shotAt,inTunnel,xAt,Y,skyline};
 if('serviceWorker'in navigator&&/^http/.test(location.protocol)&&window.top===window)navigator.serviceWorker.register('sw.js').catch(()=>{});
 size();title();requestAnimationFrame(t=>{last=t;frame(t)});
 }
