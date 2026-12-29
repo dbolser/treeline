@@ -74,7 +74,7 @@ gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`in vec2 t,P;in vec4 vc,vf;uniform samp
 void main(){vec4 p=texture(m,t);float a=vc.a>1.5?vc.a-2.:vc.a;vec3 c=p.rgb*vc.rgb;
 /* night: what your headlamp does not reach is only a shape against the sky. L: where the beam points, the horizon, how
    dark it is, how strong the lamp is. F: a fire or a shot that lights the wood around it for a moment */
-if(L.z>0.&&vc.a<=1.5){float v=P.y-L.y,x=(P.x-L.x*(1.-.62*clamp(v/80.,0.,1.)))/(53.+.3*max(v,0.)),y=v<0.?v/66.:v/100.,d=sqrt(x*x+y*y),b=smoothstep(1.,.45,d)*(.5+.62*smoothstep(.9,0.,d))*(1.-.8*smoothstep(.12,.5,vf.a));/* some of it spills on whatever is right in front of you */b=max(b,.42*smoothstep(104.,66.,abs(P.x))*smoothstep(0.,20.,v));vec2 e=(P-F.xy)/F.z;c*=mix(vec3(1.),Am+vec3(1.72,1.34,.98)*b*L.w+Fc*F.w*exp(-dot(e,e)),L.z);c+=vec3(.085,.062,.022)*b*L.w*L.z*p.a;}
+if(L.z>0.&&vc.a<=1.5){float v=P.y-L.y,x=(P.x-L.x*(1.-.62*clamp(v/80.,0.,1.)))/(53.+.3*max(v,0.)),y=v<0.?v/66.:v/100.,d=sqrt(x*x+y*y),b=smoothstep(1.,.45,d)*(.5+.62*smoothstep(.9,0.,d))*(1.-.8*smoothstep(.12,.5,vf.a));/* some of it spills on whatever is right in front of you */b=max(b,.4*smoothstep(112.,24.,abs(P.x))*smoothstep(0.,16.,v)*smoothstep(74.,26.,v));vec2 e=(P-F.xy)/F.z;c*=mix(vec3(1.),Am+vec3(1.72,1.34,.98)*b*L.w+Fc*F.w*exp(-dot(e,e)),L.z);c+=vec3(.085,.062,.022)*b*L.w*L.z*p.a;}
 o=vec4(mix(c,vf.rgb*p.a,vf.a)*a,vc.a>1.5?0.:p.a*a);}`));
 gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pr));gl.useProgram(pr);
 const uS=gl.getUniformLocation(pr,'s'),[uL,uF,uFc,uAm]=['L','F','Fc','Am'].map(k=>gl.getUniformLocation(pr,k)),MAXQ=7000,vd=new Float32Array(MAXQ*48),vb=gl.createBuffer(),ib=gl.createBuffer();
