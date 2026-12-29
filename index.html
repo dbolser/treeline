@@ -68,12 +68,16 @@ const pal={dark:0};for(const k in DAY[0])pal[k]=DAY[0][k].slice();
 const cv=document.getElementById('c'),gl=cv.getContext('webgl2',{antialias:false,alpha:false,depth:false,powerPreference:'high-performance'});
 if(!gl)document.getElementById('no').style.display='flex';else{
 const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,'#version 300 es\nprecision highp float;'+s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));return o};
-const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,`layout(location=0)in vec4 a;layout(location=1)in vec4 c;layout(location=2)in vec4 f;uniform vec2 s;out vec2 t;out vec4 vc,vf;
-void main(){gl_Position=vec4(a.x*s.x,1.-a.y*s.y,0.,1.);t=a.zw;vc=c;vf=f;}`));
-gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`in vec2 t;in vec4 vc,vf;uniform sampler2D m;out vec4 o;
-void main(){vec4 p=texture(m,t);float a=vc.a>1.5?vc.a-2.:vc.a;o=vec4(mix(p.rgb*vc.rgb,vf.rgb*p.a,vf.a)*a,vc.a>1.5?0.:p.a*a);}`));
+const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,`layout(location=0)in vec4 a;layout(location=1)in vec4 c;layout(location=2)in vec4 f;uniform vec2 s;out vec2 t,P;out vec4 vc,vf;
+void main(){P=a.xy;gl_Position=vec4(a.x*s.x,1.-a.y*s.y,0.,1.);t=a.zw;vc=c;vf=f;}`));
+gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,`in vec2 t,P;in vec4 vc,vf;uniform sampler2D m;uniform vec4 L,F;uniform vec3 Fc,Am;out vec4 o;
+void main(){vec4 p=texture(m,t);float a=vc.a>1.5?vc.a-2.:vc.a;vec3 c=p.rgb*vc.rgb;
+/* night: what your headlamp does not reach is only a shape against the sky. L: where the beam points, the horizon, how
+   dark it is, how strong the lamp is. F: a fire or a shot that lights the wood around it for a moment */
+if(L.z>0.&&vc.a<=1.5){float v=P.y-L.y,x=(P.x-L.x*(1.-.62*clamp(v/80.,0.,1.)))/(53.+.3*max(v,0.)),y=v<0.?v/66.:v/100.,d=sqrt(x*x+y*y),b=smoothstep(1.,.45,d)*(.5+.62*smoothstep(.9,0.,d))*(1.-.8*smoothstep(.12,.5,vf.a));/* some of it spills on whatever is right in front of you */b=max(b,.42*smoothstep(104.,66.,abs(P.x))*smoothstep(0.,20.,v));vec2 e=(P-F.xy)/F.z;c*=mix(vec3(1.),Am+vec3(1.72,1.34,.98)*b*L.w+Fc*F.w*exp(-dot(e,e)),L.z);c+=vec3(.085,.062,.022)*b*L.w*L.z*p.a;}
+o=vec4(mix(c,vf.rgb*p.a,vf.a)*a,vc.a>1.5?0.:p.a*a);}`));
 gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(pr));gl.useProgram(pr);
-const uS=gl.getUniformLocation(pr,'s'),MAXQ=7000,vd=new Float32Array(MAXQ*48),vb=gl.createBuffer(),ib=gl.createBuffer();
+const uS=gl.getUniformLocation(pr,'s'),[uL,uF,uFc,uAm]=['L','F','Fc','Am'].map(k=>gl.getUniformLocation(pr,k)),MAXQ=7000,vd=new Float32Array(MAXQ*48),vb=gl.createBuffer(),ib=gl.createBuffer();
 {const ix=new Uint16Array(MAXQ*6);for(let i=0;i<MAXQ;i++)ix.set([0,1,2,0,2,3].map(k=>k+i*4),i*6);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,ix,gl.STATIC_DRAW);
 gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,vd.byteLength,gl.DYNAMIC_DRAW);for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,4,gl.FLOAT,false,48,i*16)}}
 let nq=0;const WHITE=[1,1,1],BLACK=[0,0,0];
@@ -163,13 +167,13 @@ function paint(){g.clearRect(0,0,SH,SH);
  let i=0;for(const ch in GL){const x=(i%30)*68,y=1810+floor(i/30)*92;i++;cell('_'+ch,x,y,66,90,()=>{g.strokeStyle='#fff';g.lineWidth=11;g.lineCap='round';g.lineJoin='round';for(const s of GL[ch].split('|')){g.beginPath();for(let k=0;k<s.length;k+=2){const X=9+(+s[k])*12,Y=9+(+s[k+1])*12;k?g.lineTo(X,Y):g.moveTo(X,Y)}g.lineTo(9+(+s[s.length-2])*12+.01,9+(+s[s.length-1])*12);g.stroke()}},0)}}
 paint();
 gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,sheet);gl.generateMipmap(gl.TEXTURE_2D);
-gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,4);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
 function text(s,x,y,h,c,a=1,al=0){s=String(s).toUpperCase();const w=h*.66,st=w*1.06,n=ch=>ch==='I'?.55:1;let L=0;for(const ch of s)L+=n(ch)*st;x-=al*(L-(st-w));for(const ch of s){const t=TX['_'+ch],k=n(ch);if(t)box(x-w*(1-k)/2,y,w,h*.9,t,c,a);x+=st*k}return x}
 const shade=(s,x,y,h,c,a=1,al=0)=>{const o=h<7?h*.1:0;if(o)for(const [i,j] of[[-1,-1],[1,-1],[-1,1],[1,1]])text(s,x+i*o,y+j*o,h,BLACK,a*.4,al);text(s,x+h*.07,y+h*.08,h,BLACK,a*.65,al);return text(s,x,y,h,c,a,al)};
 
 /* ───────── game state ───────── */
 const DENS=[1,1.5,2.1,2.7,3.2,3.7,4.1,4.4];            /* trees per 30 columns on every other row */
-const S={mode:'title',sector:1,night:0,loop:0,score:0,lives:3,kills:0,t:0,tm:0,D:0,gear:0,sp:0,vis:0,go:9,top:2,visits:1,s:0,push:0,yaw:0,lv:1.5,fade:0,msg:'',msg2:'',msgT:0,auto:0,manual:0,hint:0,crashX:0,shake:0,near:0,scrape:0,beat:0,cleared:0,row:0};
+const S={mode:'title',sector:1,night:0,loop:0,score:0,lives:3,kills:0,t:0,tm:0,D:0,gear:0,sp:0,vis:0,go:9,top:2,visits:1,s:0,push:0,yaw:0,lv:1.5,fade:0,msg:'',msg2:'',msgT:0,auto:0,manual:0,hint:0,crashX:0,shake:0,near:0,scrape:0,beat:0,cleared:0,row:0,beam:0,lampT:9};
 const wanted=()=>S.night?NIGHT[(S.sector-1)%4]:DAY[(S.sector-1)%8];
 const best={score:store.get('best',0),sector:store.get('sector',1)};
 let rows=[],bikes=[],shot=null,debris=[],wrecks=[],visitor=null,visitT=6,halfW=142;
@@ -178,35 +182,46 @@ const at=r=>rows.find(q=>q.n===floor(S.D+r));
 const colOf=(row,x,r=rel(row))=>M(r)*(row.th+x);
 
 /* ───────── the world is made one row at a time, just over the horizon ───────── */
-const W0={amp:0,want:0,ph:0,trail:0,trailOn:1,trailT:40,bend:0,feat:null,next:70,i:0,last:''};
-const DECK=1.75,BORE=1.95,FLANK=4.1,NOSE=2.7;   /* half widths: deck, bore, the hill round a tunnel; the tips of the hill's two noses */
+const W0={amp:0,want:0,ph:0,trail:0,trailOn:1,trailT:40,bend:0,feat:null,next:70,i:0,last:'',far:0,b2:0,w2:0,on2:0,side:1,fork:30};
+/* The land does not follow you. S.yaw is how far left or right you have ridden, so thickets, clearings and trails are places:
+   you can see them, make for them, or keep going the other way and find different ones. There is no edge */
+const LAND=46,SEE=26;   /* how far to either side the wood is planted; beyond SEE columns nothing far off is in the picture */
+const dice=(i,j)=>{const v=sin(i*127.1+j*311.7+W0.seed)*43758.5453;return v-floor(v)};
+const thick=(X,n)=>{const x=X/21,y=n/42,i=floor(x),j=floor(y),u=smooth(x-i),v=smooth(y-j);return clamp(3.1*(lerp(lerp(dice(i,j),dice(i+1,j),u),lerp(dice(i,j+1),dice(i+1,j+1),u),v)-.5)+.95,.08,1.55)};
+const DECK=1.75,BORE=1.95,FLANK=4.1,NOSE=2.7,POOL=6.2,BANK=.75;   /* half widths: deck, bore, the hill round a tunnel; the tips of the hill's two noses; the water a bridge crosses, at its widest; how near its edge you get */
 /* the rock on either side of a tunnel, from its noses (u=0) to the bore (u=1). vi and vo: its inner and outer edge */
 function rock(row,u,m){row.vi=lerp(NOSE,BORE,u);row.vo=lerp(NOSE,FLANK,smooth(u));row.lim=row.vi-.6*m;row.out=row.vo+.6*m;row.wall=.36*smooth(u*1.15)}
 function plan(){/* what comes next: bridges first, then tunnels, then everything */
  const pool=S.sector===1?(S.night?['tunnel','bridge']:['bridge']):['bridge','tunnel'];let k=pool[floor(random()*pool.length)];if(k===W0.last&&pool.length>1&&random()<.7)k=pool.find(q=>q!==k);
- if(W0.force)k=W0.force;W0.last=k;W0.feat={k,i:-16,len:round(k==='bridge'?rnd(20,28):rnd(24,38)),bend:rnd(-.12,.12),pil:0}}
-function spawn(n){const p=rows[rows.length-1],row={n,th:0,h:0,k:'',fl:0,lim:99,out:99,vi:0,vo:0,lc:0,tr:0,tw:0,wall:0,trees:[],bits:[]};
- let c=p?p.th+p.lc:0;const quiet=S.mode==='clear'&&S.tm<3.2;
- if(!W0.feat&&--W0.next<=0&&!quiet)plan();const f=W0.feat;
- if(f&&f.i>=-16){f.bend=clamp(f.bend+rnd(-.03,.03),-.16,.16);c+=f.i<0?clamp(-c*.2,-2.5,2.5):f.bend-c*.012}
- else{W0.bend=clamp(W0.bend+rnd(-.09,.09)-c*.006,-.42,.42);c+=W0.bend}
+ if(W0.force)k=W0.force;W0.last=k;W0.feat={k,i:-16,len:round(k==='bridge'?rnd(22,30):rnd(24,38)),bend:clamp(W0.bend,-.12,.12),pil:0}}
+function spawn(n){const p=rows[rows.length-1],row={n,th:0,h:0,k:'',fl:0,lim:99,out:99,vi:0,vo:0,lc:0,tr:0,tw:0,t2:0,w2:0,pool:0,wall:0,trees:[],bits:[]};
+ let c=p?p.th+p.lc:0,c2=p?p.th+p.t2:0;const quiet=S.mode==='clear'&&S.tm<3.2;
+ /* lost the trail? then the side trail is the trail now; or, a little later, you come upon another one */
+ if(!W0.feat&&abs(c)>SEE){if(W0.w2>.3&&abs(c2)<SEE-4){if(!rows.some(q=>q.k||q.fl)){[c,c2]=[c2,c];[W0.trail,W0.w2]=[W0.w2,W0.trail];[W0.bend,W0.b2]=[W0.b2,W0.bend];W0.trailOn=1;W0.on2=0;for(const q of rows){[q.tr,q.t2]=[q.t2,q.tr];[q.tw,q.w2]=[q.w2,q.tw]}}}
+  else if(++W0.far>12){W0.far=0;const s=c>0?-1:1;c=s*rnd(6,17);W0.bend=rnd(-.2,.2);W0.trail=-.12;W0.trailOn=1;W0.trailT=rnd(50,90);if(p)p.tw=0}}else W0.far=0;
+ if(!W0.feat&&--W0.next<=0&&!quiet&&abs(c)<(W0.next<-100?SEE:W0.next<-50?14:4.5)&&W0.trailOn)plan();const f=W0.feat;
+ if(f){f.bend=clamp(f.bend+rnd(-.03,.03),-.16,.16);c+=f.bend}
+ else{W0.bend=clamp(W0.bend*.985+rnd(-.09,.09)-(abs(c)<12?c*.004:0),-.42,.42);c+=W0.bend}
  row.tr=row.lc=c;
  if(--W0.trailT<=0){W0.trailOn=random()<.62?1:0;W0.trailT=rnd(35,90)}W0.trail=clamp(W0.trail+(W0.trailOn||f?.12:-.12));row.tw=.8*smooth(W0.trail);
+ /* now and then a second trail forks off and goes its own way */
+ if(!W0.on2&&W0.w2<=0&&!f&&W0.trail>=1&&--W0.fork<=0&&W0.next>40){W0.on2=1;W0.w2=1;W0.side=random()<.5?-1:1;c2=c-W0.bend;W0.b2=W0.bend;W0.fork=rnd(60,130);if(p){p.t2=p.tr;p.w2=p.tw}}
+ if(W0.w2>0){const d=c2-c;W0.b2=clamp(W0.b2+rnd(-.07,.07)+(abs(d)<15||f?.05*W0.side:0),-.46,.46);c2+=W0.b2;if(abs(c2)>SEE+8||f&&abs(d)<9&&f.i>-9)W0.on2=0;W0.w2=clamp(W0.w2+(W0.on2?.12:-.12))}else c2=c;row.t2=c2;row.w2=.8*smooth(W0.w2);
  /* hills: the ground rises and falls, the horizon never tilts */
  const A=f||W0.next<14?0:min(.2+.05*(S.sector+S.loop),.5);W0.av+=(clamp(A-W0.amp,-.021,.014)-W0.av)*.25;W0.amp=max(0,W0.amp+W0.av);row.h=W0.amp*(.7*sin(n*.095+W0.ph)+.3*sin(n*.171+1.7*W0.ph));
  if(f){const i=f.i++;
   if(f.k==='tunnel'){row.fl=.2*smooth((i+5)/5);if(i>f.len)row.fl=.2*smooth(1-(i-f.len)/5);
    if(i<0){row.cut=i>-13?f.k:'';row.clr=3.6;if(i>=-9)rock(row,(i+9)/9,min(1,(i+9)/3))}
    else if(i<=f.len){row.k=f.k;row.i=i;row.len=f.len;rock(row,1,1);row.lim=BORE-.62;if(S.sector>2&&i>6&&i<f.len-3&&i%9===0){f.pil=f.pil?0:1;row.trees.push({x:c+(f.pil?.0:random()<.5?-.95:.95),k:9,s:1})}}
-   else{const q=(i-f.len)/9;row.cut=f.k;row.clr=3.6;rock(row,1-q,min(1,(1-q)*3));if(q>=1){W0.feat=null;W0.next=rnd(75,130)}}}
-  else if(i<0){const q=(i+16)/16;row.lim=lerp(7,DECK-.55,smooth(q*1.08));row.clr=lerp(18,3,q);row.fl=smooth((i+5)/5);row.cut=f.k}
-  else if(i<=f.len){row.k=f.k;row.fl=1;row.lim=DECK-.62;row.i=i;row.len=f.len}
-  else{const q=(i-f.len)/8;row.fl=smooth(1-(i-f.len)/5);row.lim=lerp(1.4,7,smooth(q));row.cut=f.k;if(q>=1){W0.feat=null;W0.next=rnd(75,130)}}}
+   else{const q=(i-f.len)/9;row.cut=f.k;row.clr=3.6;rock(row,1-q,min(1,(1-q)*3));if(q>=1){W0.feat=null;W0.next=rnd(60,110)}}}
+  else if(i<0){row.clr=3.4;row.fl=smooth((i+5)/5);row.cut=i>-13?f.k:'';if(i>=-2){row.lim=DECK-.62;row.out=DECK+.3}}
+  else if(i<=f.len){row.k=f.k;row.fl=1;row.lim=DECK-.62;row.i=i;row.len=f.len;row.pool=DECK+.25+(POOL-DECK)*pow(max(0,sin(PI*i/f.len)),.85);row.out=row.pool+BANK;row.clr=row.pool+1.5}
+  else{const q=(i-f.len)/8;row.fl=smooth(1-(i-f.len)/5);row.cut=f.k;row.clr=3.4;if(i<f.len+2){row.lim=DECK-.5;row.out=DECK+.3}if(q>=1){W0.feat=null;W0.next=rnd(60,110)}}}
  /* trees: every other row, never closer than 3.6 columns, never on the trail */
- if(row.k!=='bridge'&&n%2===0&&!quiet){const e=DENS[min(7,S.sector-1+S.loop)]*2.05;let m=floor(e)+(random()<e%1?1:0),guard=40;while(m>0&&guard--){const x=rnd(-31,31);if(row.trees.some(t=>abs(t.x-x)<3.6))continue;m--;if(row.tw>.1&&abs(x-c)<1.7)continue;if((row.cut||row.k)&&abs(x-c)<(row.vo?max(row.vo+2.3,row.clr||0):max(row.lim+1.6,row.clr||0)))continue;row.trees.push({x,k:floor(random()*3),s:rnd(.9,1.12),b:random()<.6?0:1})}}
- if(row.k!=='bridge')for(let i=0;i<9;i++){const u=rnd(-1,1),x=c*.3+u*abs(u)*22,k=random();if(row.tw>.1&&abs(x-c)<1.1||row.vo&&abs(x-c)<row.vo+.3&&(row.k||abs(x-c)>row.vi-.4))continue;row.bits.push([x,k<.86?floor(random()*3):3,rnd(.6,1.25),random()<.5?1:-1])}
+ if(n%2===0&&!quiet){const e=DENS[min(7,S.sector-1+S.loop)]*2.05*LAND/31*1.55;let m=floor(e)+(random()<e%1?1:0),guard=60;while(m>0&&guard--){const x=rnd(-LAND,LAND);if(random()>thick(S.yaw+x,n)/1.55){m--;continue}if(row.trees.some(t=>abs(t.x-x)<3.6))continue;m--;if(row.tw>.1&&abs(x-c)<1.7||row.w2>.1&&abs(x-c2)<1.7)continue;if((row.cut||row.k)&&abs(x-c)<(row.vo?max(row.vo+2.3,row.clr||0):max(row.lim+1.6,row.clr||0)))continue;row.trees.push({x,k:floor(random()*3),s:rnd(.9,1.12),b:random()<.6?0:1})}}
+ for(let i=0;i<9;i++){const u=rnd(-1,1),x=clamp(c,-14,14)*.3+u*abs(u)*22,k=random();if(row.tw>.1&&abs(x-c)<1.1||row.w2>.1&&abs(x-c2)<1.1||row.pool&&abs(x-c)<row.pool+.35||row.vo&&abs(x-c)<row.vo+.3&&(row.k||abs(x-c)>row.vi-.4))continue;row.bits.push([x,k<.86?floor(random()*3):3,rnd(.6,1.25),random()<.5?1:-1])}
  row.trees.sort((a,b)=>a.x-b.x);rows.push(row)}
-function reset(sector,night){rows=[];debris=[];wrecks=[];shot=null;visitor=null;visitT=rnd(3,12);S.D=0;S.row=0;S.yaw=rnd(0,100);S.s=tapN=S.kick=S.scrape=0;Object.assign(W0,{amp:0,av:0,ph:rnd(0,6),trail:1,trailOn:1,trailT:50,bend:0,feat:null,next:62,last:''});S.sector=sector;S.night=night;S.kills=0;S.lv=S.vis=0;S.visits=sector%2;
+function reset(sector,night){rows=[];debris=[];wrecks=[];shot=null;visitor=null;visitT=rnd(3,12);S.D=0;S.row=0;S.yaw=rnd(0,100);S.s=tapN=S.kick=S.scrape=0;Object.assign(W0,{amp:0,av:0,ph:rnd(0,6),trail:1,trailOn:1,trailT:50,bend:0,feat:null,next:62,last:'',far:0,b2:0,w2:0,on2:0,fork:rnd(14,40),seed:rnd(0,99)});S.sector=sector;S.night=night;S.kills=0;S.lv=S.vis=0;S.visits=sector%2;
  for(let n=-4;n<=FAR;n++){spawn(n);const r=rows[rows.length-1];if(n<13)r.trees=[]}newBikes()}
 const newBikes=()=>(S.flee=0,bikes=[0,1].map(i=>({i,c:i?rnd(2,7):rnd(-7,-2),v:0,go:0,hold:rnd(2,6),dead:0,lean:0})));
 const say=(a,b='',t=2.4)=>{S.msg=a;S.msg2=b;S.msgT=t};
@@ -277,6 +292,7 @@ function robot(look=5,want=1){let bad=0,L=0,R=0;/* where would each trunk end up
 let tapS=0,tapN=0;
 function step(dt){S.t+=dt;S.tm+=dt;S.shake=max(0,S.shake-dt*3);S.msgT-=dt;
  const w=wanted(),k=1-exp(-dt/(S.mode==='clear'?1.15:.5));for(const q in pal)if(q!=='dark')for(let i=0;i<3;i++)pal[q][i]+=(w[q][i]-pal[q][i])*k;pal.dark+=(S.night-pal.dark)*k;
+ S.beam+=(S.s-S.beam)*(1-exp(-dt/.11));if(pal.dark>.6){if(!S.lampT&&!S.auto)snd.tick();S.lampT+=dt}else if(S.night||pal.dark<.03)S.lampT=0;
  if(S.mode==='crash'){crashStep(dt);return}if(S.mode==='over')return;
  /* throttle: three gears, and the bike holds whichever you leave it in */
  if(S.auto){S.gear=3}else if(S.go<9){if(latch.u){S.top=3;latch.u=0}if(latch.d){S.top=1;S.go=9;S.gear=1;latch.d=0}else windUp(dt)}else{if(latch.u||I.up&&S.gearT<=0){if(S.gear<3){S.gear++;snd.gear(1)}S.gearT=.2;latch.u=0}else if(latch.d||I.down&&S.gearT<=0){if(S.gear>1){S.gear--;snd.gear(-1)}S.gearT=.2;latch.d=0}}S.gearT=(S.gearT||0)-dt;
@@ -285,7 +301,7 @@ function step(dt){S.t+=dt;S.tm+=dt;S.shake=max(0,S.shake-dt*3);S.msgT-=dt;
  let want=S.auto?robot():I.steer;if(latch.l){tapS=-1;tapN=1;latch.l=0}if(latch.r){tapS=1;tapN=1;latch.r=0}
  const dr=S.sp*dt;if(tapN>0){if(abs(want)<.4)want=tapS;tapN-=dr}S.s+=(want-S.s)*(1-exp(-dt/.04));if(abs(S.s)<.004)S.s=0;
  /* walls and rails push back; they never kill */
- let s=S.s;{const f=S.D+dr,i=idx(f),t=f-floor(f),lim=lerp(rows[i].lim,rows[i+1].lim,t),far=lerp(rows[i].out,rows[i+1].out,t);S.scrape=max(0,S.scrape-dt*5);if(lim<60){const c=xAt(f,'lc'),k=N(0)/M(0)*dr,next=c-s*k,past=abs(c)>(lim+far)/2&&far<60,over=past?abs(next)-far:abs(next)-lim;if(past?over<0:over>0){const p=clamp(over/k,-3.2,3.2)*sign(c||next);s+=p;S.scrape=1;S.scrapeSide=sign(p)}}}
+ let s=S.s;{const f=S.D+dr,i=idx(f),t=f-floor(f),end=(a,b,v)=>a.lim<60?a[v]:(b.lim+b.out)/2,edge=v=>lerp(end(rows[i],rows[i+1],v),end(rows[i+1],rows[i],v),t),lim=edge('lim'),far=edge('out');/* a bank starts and ends in a point */S.scrape=max(0,S.scrape-dt*5);if(lim<60&&lim<far){const c=xAt(f,'lc'),k=N(0)/M(0)*dr,next=c-s*k,past=abs(c)>(lim+far)/2&&far<60,over=past?abs(next)-far:abs(next)-lim;if(past?over<0:over>0){const p=clamp(over/k,-3.2,3.2)*sign(c||next);s+=p;S.scrape=1;S.scrapeSide=sign(p)}}}
  for(const q of rows){const r=rel(q)-dr*.5;q.th-=s*N(r)/M(r)*dr}S.yaw+=s*dr;
  const D0=S.D;S.D+=dr;
  /* anything arriving? */
@@ -299,7 +315,7 @@ function step(dt){S.t+=dt;S.tm+=dt;S.shake=max(0,S.shake-dt*3);S.msgT-=dt;
  if(S.auto&&S.mode==='title'&&S.D>3000)title()}
 function arrive(q){for(const t of q.trees){const c=5*(q.th+t.x);if(abs(c)<HIT){if(S.auto===2){S.hits=(S.hits||0)+1;continue}if(S.auto)continue;crash(c,t);return}
   if(abs(c)<13)snd.pass(clamp(c/12,-1,1),abs(c)<5.6?1:.45*(1-abs(c)/16));if(abs(c)<5.2)S.near=1}
- if(q.k==='bridge')snd.plank();}
+ if(q.k==='bridge'&&abs(q.th+q.lc)<DECK)snd.plank();}
 
 /* ───────── the two riders ───────── */
 /* They grow smoothly all the way in. From RANGE on they can be hit, and what you can hit is exactly what you can see: a small
@@ -311,6 +327,7 @@ function bikeStep(dt,dr,s,full){if(S.mode==='clear')return;
  if(full&&seen){S.run=(S.run||0)+dr;while(S.run>=1){S.run--;S.score++}}
  const r=bikeR(),e=halfW/8+1.5;for(const b of bikes){if(b.dead)continue;b.hold-=dr;if(b.hold<=0){const q=floor(random()*8);b.hold=q+1;b.go=[-1,0,1,b.go][q%4]}
   let go=b.go;/* they know the wood: they lean round whatever is just ahead of them */
+  if(!b.i)for(const q of rows){const d=rel(q)-r;if(d>0&&d<9&&q.k){const g0=M(r)*(q.th+q.lc)-b.c;if(abs(g0)<10&&d>1)go=abs(g0)>.5?sign(g0):0;break}}/* the yellow rider likes a tunnel or a bridge */
   let bd=9;for(const q of rows){const d=rel(q)-r;if(d<-.6||d>3.4)continue;for(const t of q.trees){const g0=colOf(q,t.x)-b.c,k=abs(g0)+d*.35;if(abs(g0)<1.9&&k<bd){bd=k;go=g0>0?-1:1}}}
   const f=S.D+r,i=idx(f),lim=rows[min(i+4,rows.length-1)].k?min(rows[i].lim,rows[min(i+4,rows.length-1)].lim):rows[i].lim;b.v+=(go*.9-b.v)*(1-exp(-dt/.09));b.c+=(b.v-s*N(r))*dr;
   if(lim<8){const c=M(r)*xAt(f,'lc'),l=max(.35,lim*.85),x=b.c-c,w=rows[i].out*M(r);const o=w<60&&abs(x)>(l+w)/2?sign(x)*max(abs(x),w+.3)-x:clamp(x,-l,l)-x;b.c+=clamp(o,-1.6*dr,1.6*dr)}
@@ -441,6 +458,9 @@ const snd=(()=>{let ac=null,out,eng,loops=[],muted=store.get('muted',false),send
  start(){play('gear',.8)},gear(d){play('gear',.5,0,d>0?1.15:.85)},tick(){play('tick',.4)},dud(){play('dud',.5)},shot(){play('shot',.42)},tok(p){play('tok',.6,p)},boom(v){play('boom',.95*v)},crash(){play('crash',.42)},pass(p,v){play('pass',.55*v,p,rnd(.85,1.15))},plank(){play('plank',.5,rnd(-.3,.3),rnd(.9,1.1))},siren(n){play(n?'siren':'dawn',.6)},over(){play('over',.6)}}})();
 
 /* ───────── drawing ───────── */
+/* your headlamp: it turns with the bars, a moment behind them, and flickers once when it comes on at dusk */
+const BEAM=46,lampOn=()=>{const t=S.lampT;return t<=0?0:t<.07?.9:t<.15?.1:t<.2?.7:t<.27?.25:1};
+let cut0=0,cut1=0;   /* the patches between these two stand in the dark; sky, bars and score do not */
 let H0=0,OY=0;const hillAt=r=>(hAt(S.D+r)-H0)*T(max(r,0)),Y=r=>HZ+OY+G(r)-hillAt(r),Yh=(r,h)=>Y(r)-h*T(r);
 const fogOf=r=>clamp((r-5)/18)*.72+smooth((r-20.5)/2.5)*.28;
 let lamp=1,TUN=false,BESIDE=false;   /* in the tunnel, or riding along the outside of its hill */
@@ -468,8 +488,9 @@ function render(){nq=0;const asp=cv.width/VH;halfW=80*asp;base=rows[0].n;const D
  for(let i=0;i<5;i++){const x=wrap(i*191+40-yaw+S.t*.35,950);if(abs(x)<halfW+40)box(x-30,hz-62+i*8.3,46+i*7,9+i,TX.cloud,mix3(fc,WHITE,.55),.42*(1-n*.88))}
  for(let l=0;l<2;l++){const c=l?pal.r2:pal.r1,P=640;let px=0,py=0;for(let i=0;i<=56;i++){const X=-halfW+i/56*halfW*2,a=(X+yaw)/P*PI*2,h=l?5+2.6*sin(a*5+1)+1.6*sin(a*11)+.8*sin(a*23):9.5+4*sin(a*3)+2.6*sin(a*7+2)+1.2*sin(a*17+1);if(i)quad(px,hz-py,X,hz-h,X,hz+2,px,hz+2,TX.px,c,1,BLACK,0,mix3(c,fc,.55));px=X;py=h}}
  for(let i=-2;i<4;i++){const w=150,x=i*w-((yaw%w)+w)%w;box(x,hz-3.4,w,4.4,TX.treeline,mix3(pal.r2,pal.g2,.4),.9)}
- quad(-halfW,hz-.2,halfW,hz-.2,halfW,170,-halfW,170,TX.px,mix3(pal.g2,fc,.66),1);
+ quad(-halfW,hz-.2,halfW,hz-.2,halfW,170,-halfW,170,TX.px,mix3(pal.g2.map((v,i)=>v*(1-n*[.7,.64,.48][i])),fc,.66),1);
  if(visitor)drawVisitor(skyline());
+ cut0=nq;
  /* the world, far to near */
  const rb=bikeR();let bikesDone=S.mode==='clear',pend=[...wrecks.map(w=>({r:w.r,f:()=>drawWreck(w)})),...debris.map(p=>({r:p.r,f:()=>drawBit(p)}))].sort((a,b)=>b.r-a.r),pi=0;
  const things=lo=>{while(pi<pend.length&&pend[pi].r>=lo)pend[pi++].f()};
@@ -479,7 +500,9 @@ function render(){nq=0;const asp=cv.width/VH;halfW=80*asp;base=rows[0].n;const D
   if(rel(q)<=FAR&&rel(q)>NEAR){const r=rel(q);if(r>-1.4&&!(tun&&q.k==='tunnel'))for(const b of q.bits){if(r>12.5)break;if(r<1&&q.wall>.1&&abs(q.th+q.lc)<q.vi&&abs(b[0]-q.lc)>q.vo)continue;const x=colOf(q,b[0],r)*COL,s=min(9,W(r)*.5)*b[2];if(abs(x)<halfW+9){const c=mul3(pal.leaf,1-n*(.55-.4*clamp(1-r/7)));b[1]===3?box(x-s*.8,Y(r)-s*1.1,s*1.6,s*1.2,TX.stone,c,1,fc,fogOf(r)):quad(x-s*b[3],Y(r)-s*1.35,x+s*b[3],Y(r)-s*1.35,x+s*b[3],Y(r)+.1,x-s*b[3],Y(r)+.1,TX['tuft'+b[1]],c,1,fc,fogOf(r)*.8)}}
    for(const t of q.trees)if(r>-2.7&&!(tun&&q.k==='tunnel'&&t.k!==9)&&!(BESIDE&&t.k===9))tree(q,t,r)}}
  if(!bikesDone)drawBikes(rb);things(-9);
- if(n>.05&&S.mode!=='over'){box(-70-S.s*14,HZ+OY+6,140,70,TX.soft,[1,.93,.72],2+.17*n);box(-34-S.s*14,HZ+OY-6,68,30,TX.soft,[1,.93,.72],2+.12*n)}
+ cut1=nq;
+ /* the air in the beam catches a little of the light */
+ if(n>.05&&S.mode!=='over'){const a=n*lampOn(),x=S.beam*BEAM,c=[1,.93,.74];quad(x-46,hz-34,x+46,hz-34,x*.3+30,168,x*.3-30,168,TX.soft,c,2+.1*a);box(x-30,hz-16,60,34,TX.soft,c,2+.13*a)}
  if(shot)drawShot();
  if(S.mode==='crash')drawCrash();
  drawRider(jy);hud();flush()}
@@ -487,12 +510,18 @@ function render(){nq=0;const asp=cv.width/VH;halfW=80*asp;base=rows[0].n;const D
 function strip(q,p,r1,r0){const D=S.D,sub=r0<4?3:1,n=pal.dark,fc=pal.hor,bridge=q.k==='bridge'&&p.k==='bridge',tunnel=q.k==='tunnel'&&p.k==='tunnel';
  if(q.k==='tunnel'&&p.k!=='tunnel'&&rel(q)>NEAR&&!BESIDE)mouth(q,rel(q));
  for(let k=0;k<sub;k++){const a=lerp(r1,r0,k/sub),b=lerp(r1,r0,(k+1)/sub),ya=Y(a),yb=Y(b),f=min(.68,fogOf((a+b)/2)),near=clamp(1-a/9),li=1-n*(.38-.55*near),dk=tunnel?glow(q.n)*.42:1,floorC=mul3([.6,.54,.52],(.35+dk)*.62*(q.n%2?.95:1.03)),c=tunnel&&TUN?floorC:mul3(((q.n%4)+4)%4<2?pal.g1:pal.g2,li);
-  if(bridge){/* water a long way down */const wa=Y(a)+.42*T(a),wb=Y(b)+.42*T(b);if(wa<175)quad(-halfW,wa,halfW,wa,halfW,wb+.3,-halfW,wb+.3,TX.px,mix3(mul3(pal.top,.62),fc,.12+.1*(q.n%2)),1,fc,f*.8)}
+  if(bridge){/* water a long way down, between two banks */const wa=Y(a)+.42*T(a),wb=Y(b)+.42*T(b),oa=xAt(D+a,'lc'),ob=xAt(D+b,'lc'),pa=lerp(q.pool,p.pool,k/sub),pb=lerp(q.pool,p.pool,(k+1)/sub),X=(o,v,r)=>(o+v)*M(r)*COL,la=X(oa,-pa,a),ra=X(oa,pa,a),lb=X(ob,-pb,b),rb=X(ob,pb,b),rc=mul3([.62,.5,.46],1-n*.5),rd=mul3([.3,.26,.3],1-n*.5);
+   if(!k&&rel(q)>=FAR)quad(la,ya,ra,ya,ra,wa+.3,la,wa+.3,TX.rock,rc,1,fc,f*.9,rd);/* the far end is still over the horizon */
+   if(ya<175){quad(la,wa,ra,wa,rb,wb+.3,lb,wb+.3,TX.px,mix3(mul3(pal.top,.62),fc,.12+.1*(q.n%2)),1,fc,f*.8);quad(la,ya,lb,yb,lb,wb+.3,la,wa+.1,TX.rock,mul3(rc,.8),1,fc,f*.9,rd);quad(ra,ya,rb,yb,rb,wb+.3,ra,wa+.1,TX.rock,rc,1,fc,f*.9,rd)}
+   if(yb>ya-.02){quad(-halfW,ya,max(-halfW,la),ya,max(-halfW,lb),yb+.25,-halfW,yb+.25,TX.px,c,1,fc,f);quad(min(halfW,ra),ya,halfW,ya,halfW,yb+.25,min(halfW,rb),yb+.25,TX.px,c,1,fc,f);
+    for(const [x1,x2] of[[la,lb],[ra,rb]]){const e1=.09*M(a)*COL,e2=.09*M(b)*COL;quad(x1-e1,ya,x1+e1,ya,x2+e2,yb+.25,x2-e2,yb+.25,TX.px,mul3([.86,.78,.66],li*(1-n*.4)),1,fc,f)}}}
   else if(yb>ya-.02)quad(-halfW,ya,halfW,ya,halfW,yb+.25,-halfW,yb+.25,TX.px,c,1,fc,f);
   if(tunnel&&!TUN){const w1=BORE*M(a)*COL,w2=BORE*M(b)*COL,x1=xAt(D+a,'lc')*M(a)*COL,x2=xAt(D+b,'lc')*M(b)*COL;quad(x1-w1,ya,x1+w1,ya,x2+w2,yb+.25,x2-w2,yb+.25,TX.px,floorC,1,fc,f)}
   const ca=xAt(D+a,'tr')*M(a)*COL,cb=xAt(D+b,'tr')*M(b)*COL,wd=r=>.3+.7*(M(r)-1)/4;
-  if(bridge){const w1=DECK*M(a)*COL,w2=DECK*M(b)*COL,v=((q.n+k/sub)%1),t=TX.plank,dv=(t[3]-t[1])/sub,uv=[t[0],t[1]+dv*k,t[2],t[1]+dv*(k+1)],dc=mul3([1,1,1],(q.n%2?.92:1.04)*li),e=.02;
-   for(const s of[-1,1]){const x=1.055;quad(ca+s*w1*x,ya,ca+s*w1*x,ya+e*2*T(a),cb+s*w2*x,yb+e*2*T(b),cb+s*w2*x,yb,TX.px,mul3([.33,.18,.12],li),1,fc,f);quad(ca+s*w1*.99,ya,ca+s*w1*x,ya,cb+s*w2*x,yb+.2,cb+s*w2*.99,yb+.2,TX.px,mul3([.95,.74,.52],li),1,fc,f)}quad(ca-w1,ya,ca+w1,ya,cb+w2,yb+.2,cb-w2,yb+.2,uv,dc,1,fc,f);
+  {const tw=lerp(q.w2,p.w2,(k+.5)/sub);if(tw>.02&&yb>ya-.02){const x1=xAt(D+a,'t2')*M(a)*COL,x2=xAt(D+b,'t2')*M(b)*COL,w1=tw*wd(a)*M(a)*COL,w2=tw*wd(b)*M(b)*COL,tc=mul3(pal.tr,li*(q.n%2?.95:1.03));if(min(x1-w1,x2-w2)<halfW&&max(x1+w1,x2+w2)>-halfW){quad(x1-w1,ya,x1+w1,ya,x2+w2,yb+.2,x2-w2,yb+.2,TX.edge,tc,1,fc,f*.85);
+   if(tw>.3)for(const s of[-.38,.38])quad(x1+w1*(s-.07),ya,x1+w1*(s+.07),ya,x2+w2*(s+.07),yb,x2+w2*(s-.07),yb,TX.edge,mul3(tc,.72),.55,fc,f)}}}
+  if(bridge){const w1=DECK*M(a)*COL,w2=DECK*M(b)*COL,v=((q.n+k/sub)%1),t=TX.plank,dv=(t[3]-t[1])/sub,uv=[t[0],t[1]+dv*k,t[2],t[1]+dv*(k+1)],dc=mul3([1,1,1],(q.n%2?.92:1.04)*li*(1-n*.3)),e=.02;
+   for(const s of[-1,1]){const x=1.055;quad(ca+s*w1*x,ya,ca+s*w1*x,ya+e*2*T(a),cb+s*w2*x,yb+e*2*T(b),cb+s*w2*x,yb,TX.px,mul3([.33,.18,.12],li),1,fc,f);quad(ca+s*w1*.99,ya,ca+s*w1*x,ya,cb+s*w2*x,yb+.2,cb+s*w2*.99,yb+.2,TX.px,mul3([.95,.74,.52],li*(1-n*.3)),1,fc,f)}quad(ca-w1,ya,ca+w1,ya,cb+w2,yb+.2,cb-w2,yb+.2,uv,dc,1,fc,f);
    
    if(k===sub-1)for(const s of[-1,1]){const L=q.len,u=i=>.07+.4*pow(clamp(i/L)*2-1,2),x1=ca0(r1)+s*DECK*M(r1)*COL,x2=ca0(r0)+s*DECK*M(r0)*COL,h1=u(q.i-(rel(q)-r1)),h2=u(p.i),lw=max(.35,W((r1+r0)/2)*.1),cc=mul3([.93,.42,.3],li);line(x1,Yh(r1,h1),x2,Yh(r0,h2),lw,cc,1,fc,f);line(x2,Yh(r0,h2),x2,Y(r0),lw*.6,cc,.9,fc,f);line(x1,Yh(r1,.05),x2,Yh(r0,.05),lw*1.1,cc,1,fc,f)}}
   else{const tw=lerp(q.tw,p.tw,(k+.5)/sub);if(tw>.02&&yb>ya-.02){const fl=t=>lerp(q.fl,p.fl,t),w1=lerp(tw*wd(a),DECK,fl(k/sub))*M(a)*COL,w2=lerp(tw*wd(b),DECK,fl((k+1)/sub))*M(b)*COL;quad(ca-w1,ya,ca+w1,ya,cb+w2,yb+.2,cb-w2,yb+.2,TX.edge,mul3(pal.tr,li*dk*(q.n%2?.95:1.03)),1,fc,f*.85)}
@@ -500,10 +529,10 @@ function strip(q,p,r1,r0){const D=S.D,sub=r0<4?3:1,n=pal.dark,fc=pal.hor,bridge=
   /* the cutting before and after a tunnel, and the bore itself */
   if(tunnel&&!BESIDE){const oa=xAt(D+a,'lc'),ob=xAt(D+b,'lc'),ends=max(exp(-q.i*.55),exp(-(q.len-q.i)*.55)*.9),g0=glow(q.n)*.55+ends*.5*(1-n*.6),lc=mix3([.5,.43,.47],[1,.72,.4],clamp(glow(q.n)-.45)*.8);
    const F=a+.09;for(let j=0;j<12;j++){const e=.025,A0=ARCH[j],B0=ARCH[j+1],A=[A0[0]-(B0[0]-A0[0])*e,A0[1]-(B0[1]-A0[1])*e],B=[B0[0]+(B0[0]-A0[0])*e,B0[1]+(B0[1]-A0[1])*e],sd=j<6?-1:1,out=(x,r)=>TUN?x:sd*max(sd*x,past(abs(q.th+q.lc)<BORE+.2?r+1:r)),xa1=out((oa+A[0]*BORE)*M(F)*COL,a),xa2=out((oa+B[0]*BORE)*M(F)*COL,a),xb1=out((ob+A[0]*BORE)*M(b)*COL,b),xb2=out((ob+B[0]*BORE)*M(b)*COL,b),l=g0*(.62+.38*sin(PI*(j+.5)/12))*(j<6?1.06:.9)*(q.n%2?.93:1.05);quad(xa1,Yh(F,A[1]*BH),xa2,Yh(F,B[1]*BH),xb2,Yh(b,B[1]*BH),xb1,Yh(b,A[1]*BH)+.1,TX.rock,mul3(lc,l),1,BLACK,clamp((a-8)/15)*.55)}
-   if(k===0&&((q.n%4)+4)%4===0&&rel(q)<FAR&&q.i<q.len-1){const r=rel(q),A=clamp((r+3)/1.6);for(const j of[3,9]){const x=(xAt(q.n,'lc')+ARCH[j][0]*BORE*.93)*M(r)*COL,y=Yh(r,ARCH[j][1]*BH*.93),s=W(r)*.42;box(x-s*4,y-s*4,s*8,s*8,TX.soft,[1,.62,.24],2+.4*A);box(x-s*.55,y-s*.85,s*1.1,s*1.7,TX.px,[.13,.1,.09],A);box(x-s*.42,y-s*.7,s*.84,s*1.4,TX.disc,[1,.88,.62],A)}}}
+   if(k===0&&((q.n%4)+4)%4===0&&rel(q)<FAR&&q.i<q.len-1){const r=rel(q),A=clamp((r+3)/1.6);for(const j of[3,9]){const x=(xAt(q.n,'lc')+ARCH[j][0]*BORE*.93)*M(r)*COL,y=Yh(r,ARCH[j][1]*BH*.93),s=W(r)*.42;box(x-s*4,y-s*4,s*8,s*8,TX.soft,[1,.62,.24],2+.4*A);box(x-s*.55,y-s*.85,s*1.1,s*1.7,TX.px,[.13,.1,.09],A);box(x-s*.42,y-s*.7,s*.84,s*1.4,TX.disc,[1,.88,.62],2+.999*A)}}}
   if(q.vo&&p.vo&&!(tunnel&&TUN))flank(q,p,k/sub,(k+1)/sub,a,b,ya,yb,li,f,tunnel)}
  /* the face that looks at you: the far cliff of a gorge */
- if(p.k==='bridge'&&q.k!=='bridge'){const r=max(rel(p),NEAR);if(r>-1)quad(-halfW,Y(r)-.2,halfW,Y(r)-.2,halfW,Y(r)+.42*T(r),-halfW,Y(r)+.42*T(r),TX.rock,mul3([.62,.5,.46],1-n*.6),clamp((FAR-r)*.4),fc,min(.68,fogOf(r)),mul3([.3,.26,.3],1-n*.6))}
+ if(p.k==='bridge'&&q.k!=='bridge'){const r=max(rel(p),NEAR),x=v=>(p.th+p.lc+v*p.pool)*M(r)*COL;if(r>-1)quad(x(-1),Y(r)-.2,x(1),Y(r)-.2,x(1),Y(r)+.42*T(r),x(-1),Y(r)+.42*T(r),TX.rock,mul3([.62,.5,.46],1-n*.6),1,fc,min(.68,fogOf(r)),mul3([.3,.26,.3],1-n*.6))}
  if((q.k==='bridge')!==(p.k==='bridge')){const near=q.k==='bridge',z=near?q:p,r=rel(z);if(r>-2.6&&r<FAR)towers(z,r,near?.02:.4)}}
 /* one slice of the hill, left half and right half: a core that hides what is behind it, the grass on top, the cut rock
    towards the road and the slope towards the forest. A face shows only when it is turned towards you */
@@ -560,7 +589,12 @@ function hud(){const c=[.97,.94,.88],m=[1,.52,.62],L=-halfW+max(6,safe[0]),R=hal
   else if(S.mode==='pause')shade('PAUSED',0,48,18,c,1,.5);else{shade('GAME OVER',0,38,20,c,clamp(S.tm*2),.5);shade(String(S.score),0,62,11,m,clamp(S.tm*2-.6),.5)}
   menu().forEach((q,i)=>{const s=i===S.sel;shade((s?'> ':'')+q[0]+(s?' <':''),0,MENUY+i*MENUH,s?8:6.6,s?[1,.86,.3]:c,s?1:.75,.5)})}}
 const stats={quads:0};
-function flush(){stats.quads=nq;gl.uniform2f(uS,1/halfW,2/160);gl.bufferSubData(gl.ARRAY_BUFFER,0,vd,0,nq*48);gl.drawElements(gl.TRIANGLES,nq*6,gl.UNSIGNED_SHORT,0)}
+function flush(){stats.quads=nq;gl.uniform2f(uS,1/halfW,2/160);gl.bufferSubData(gl.ARRAY_BUFFER,0,vd,0,nq*48);
+ const part=(a,b)=>{if(b>a)gl.drawElements(gl.TRIANGLES,(b-a)*6,gl.UNSIGNED_SHORT,a*12)},n=pal.dark;if(n<.02){part(0,nq);return}
+ part(0,cut0);{const k=1-(S.dim||1),w=wrecks.reduce((m,w)=>!m||w.t<m.t?w:m,null),in_=clamp(k/.34);let x=0,y=0,z=40,p=0,c=[1.5,.75,.3];
+  if(w&&w.t<1.6){x=px2(w.th,w.r,0);y=Y(w.r)-6;z=48+40*min(1,w.t*3);p=1.5*pow(1-w.t/1.6,1.5)*(.86+.14*sin(S.t*37))}else if(shot){const q=shotAt(shot.u);x=shot.c*COL;y=q.y;z=10+q.s*5;p=1;c=[1.1,.5,.75]}
+  gl.uniform4f(uL,S.beam*BEAM,HZ+OY,n,lampOn());gl.uniform4f(uF,x,y,z,p);gl.uniform3f(uFc,...c);gl.uniform3f(uAm,lerp(.3,1,in_),lerp(.36,.95,in_),lerp(.52,.92,in_))}
+ part(cut0,cut1);gl.uniform4f(uL,0,0,0,0);part(cut1,nq)}
 
 /* ───────── the loop; the picture gets coarser before it gets slower ───────── */
 let scale=min(1,store.get('scale',1)+.17),slow=0,first=0;   /* every launch tries one notch sharper */
@@ -569,7 +603,7 @@ let avg=16.7;function tune(ms){avg+=(ms-avg)*.03;if(avg>21){if(++slow>150&&scale
 let last=0;function advance(dt){readInput();const m=S.mode;if(m==='title'||m==='pause'||m==='over'){menuStep()}else if(hit.p){pause();return}
  if(S.mode==='pause'){S.tm+=dt;return}let t=dt;while(t>1e-6){const h=min(t,1/60);step(h);t-=h}}
 function frame(now){const ms=now-last;last=now;if(!S.manual){if(ms<200)tune(ms);advance(clamp(ms/1000,.001,.1));render();snd.frame();if(S.auto)bakeSome()}requestAnimationFrame(frame)}
-window.treeline={touch,thumbs,get safe(){return safe},S,W0,best,store,get rows(){return rows},get bikes(){return bikes},get shot(){return shot},get wrecks(){return wrecks},get debris(){return debris},get visitor(){return visitor},set visitor(v){visitor=v},get scale(){return scale},get avg(){return avg},reset,start,title,pause,resume,advance,step,render,robot,spawn,plan,crash,kill,setMode,I,latch,keys,snd,errors,stats,G,T,M,N,W,HIT,BEAT,rel,colOf,sheet,pal,wanted,gl,menu,say,bikeR,bikeH,bigness,inRange,RANGE,shotAt,inTunnel,xAt,Y,skyline};
+window.treeline={touch,thumbs,get safe(){return safe},S,W0,best,store,get rows(){return rows},get bikes(){return bikes},get shot(){return shot},get wrecks(){return wrecks},get debris(){return debris},get visitor(){return visitor},set visitor(v){visitor=v},get scale(){return scale},get avg(){return avg},reset,start,title,pause,resume,advance,step,render,robot,spawn,plan,crash,kill,setMode,I,latch,keys,snd,errors,stats,G,T,M,N,W,HIT,BEAT,rel,colOf,sheet,pal,wanted,gl,menu,say,bikeR,bikeH,bigness,BEAM,lampOn,fogOf,SEE,DECK,thick,get halfW(){return halfW},get OY(){return OY},inRange,RANGE,shotAt,inTunnel,xAt,Y,skyline};
 if('serviceWorker'in navigator&&/^http/.test(location.protocol)&&window.top===window)navigator.serviceWorker.register('sw.js').catch(()=>{});
 size();title();requestAnimationFrame(t=>{last=t;frame(t)});
 }
