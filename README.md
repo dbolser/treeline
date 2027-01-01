@@ -10,6 +10,8 @@ A first-person motorbike chase in the spirit of the 1983 home computer games. Ri
 
 Helicopters and tanks on the skyline are worth 2000, also in range only; a helicopter has to land first. You only gain on the riders at top speed. When the RANGE light comes on you can hit them, and the bigger they look, the easier they are to hit. Shots from further off fall short. Every tree can be seen coming, so every crash is your own fault.
 
+**Bonus ride**, in the menu: a field full of riders, all in range, and not one tree. Every one you shoot grows the forest.
+
 ## Controls
 
 | | Left | Right | Fire | Faster / slower |
